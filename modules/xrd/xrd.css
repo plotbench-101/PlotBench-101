@@ -23,3 +23,96 @@ body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}header{pad
 .editableSwatch{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 23px;width:23px;height:24px;cursor:pointer;border-radius:4px;position:relative;margin:0!important;background:transparent!important}.editableSwatch::after{content:'';display:block;width:17px;height:4px;background:var(--sample-color);border-radius:1px}.editableSwatch:hover{outline:1px solid var(--pb-accent);background:rgba(85,126,189,.12)!important}.sampleRow .editableSwatch{flex-basis:19px;width:19px}.sampleRow .editableSwatch::after{width:13px}.legendItem .legendNameButton{flex:1;min-width:0;background:transparent;border:0;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:0;color:inherit;font:inherit;cursor:pointer}.legendItem .inlineLegendName{flex:1;width:0;min-width:0;font:inherit;padding:3px;border:1px solid var(--pb-accent);border-radius:4px;background:var(--pb-control);color:var(--pb-ink)}#plotLegend .legendItem{align-items:center;cursor:default}.legendToggle{justify-content:flex-start!important;gap:7px}.colorEditor{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.colorEditor input[type=color]{width:90px;height:54px;padding:3px;cursor:pointer}.colorEditor input[type=text]{width:110px}
 
 .axisContextMenu{position:fixed;z-index:10001;background:var(--pb-panel);color:var(--pb-ink);border:1px solid var(--pb-accent);border-radius:7px;box-shadow:0 6px 20px #0003;padding:6px;min-width:220px;max-width:95vw}.axisContextMenu strong{display:block;padding:6px 9px}.axisContextMenu button{display:block;width:100%;text-align:left;background:transparent;border:0;padding:7px 9px;border-radius:4px}.axisContextMenu button:hover{background:var(--pb-accent);color:var(--pb-accent-ink)}.axisCheck{justify-content:flex-start!important;gap:8px}.fixedTick{position:absolute;top:0;width:1px;height:5px;background:#333}.legendOption{display:flex;align-items:center;gap:8px}.legendOption .legendToggle{font-size:15px;font-weight:600;flex:1}.helpDot{border-radius:50%;width:23px;height:23px;flex:none;padding:0!important;font-size:15px;font-weight:700}.sampleHint{font-size:14px!important;line-height:1.45!important}.panel label,.groupRow span{font-size:14px}.sampleRow .sampleNameButton{font-size:14px}.sampleHint[hidden]{display:none!important}
+
+/* Revision 18: a single rem-based UI scale, independent of plot canvas typography.
+   Default 110% = 16.5px base. Header and controls reflow instead of enlarging the page with CSS zoom. */
+:root{font-size:16.5px;--pb-ui-scale:1.1}
+body{font-size:1rem}
+header{gap:.65rem;padding:.45rem .8rem}
+header .brand{font-size:1.35rem}
+header>strong{font-size:1.05rem}
+header>span{font-size:.82rem;flex:1;min-width:0}
+.uiScaleControl{margin-left:auto;display:flex;align-items:center;gap:.3rem;flex:none}
+.uiScaleControl label{display:flex;align-items:center;gap:.45rem;white-space:nowrap;margin:0;font-size:.95rem;color:inherit}
+.uiScaleControl input[type=range]{width:6.4rem;min-width:3.5rem;padding:0;cursor:pointer}
+.uiScaleControl output{font-size:.9rem;min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums;color:inherit}
+.uiScaleControl button{font-size:1.02rem;padding:.18rem .42rem}
+button,input,select,textarea{font-family:inherit;font-size:1rem}
+button{padding:.37rem .65rem}
+input,select{padding:.26rem .35rem}
+input[type=number]{width:5.7rem}
+input[type=checkbox]{width:.94rem;height:.94rem;flex:none;accent-color:var(--pb-accent)}
+.toolbar,.tools,.buttons,.tabs{gap:.36rem}
+.toolbar{padding:.4rem .7rem}
+.toolbar a{padding:.25rem;font-size:.95rem}
+.workspace{padding:.5rem;gap:.5rem;grid-template-columns:minmax(16rem,23%) minmax(0,1fr)}
+aside{padding:.48rem;min-width:0}
+.tabs{padding:.23rem 0}
+.tabs button{font-size:.9rem;padding:.4rem .18rem;min-width:0}
+.plotarea{gap:.42rem;overflow:auto;overscroll-behavior:contain}
+.graph{min-height:220px;flex:1 0 220px}
+.tools{padding:.27rem;gap:.3rem}
+.tools button{font-size:.9rem;padding:.24rem .47rem}
+.tools span{font-size:.84rem;min-width:min(100%,12rem);line-height:1.4}
+.layoutbar{padding:.32rem .45rem;gap:.3rem .6rem}
+.layoutbar label,.layoutbar select,.layoutbar button,.layoutbar output{font-size:.92rem}
+.layoutbar label{gap:.28rem;margin:.13rem 0}
+.layoutbar label input[type=range]{width:4.7rem}
+.layoutbar select{max-width:12rem}
+.layoutbar input[type=checkbox]{width:.94rem;height:.94rem}
+.layoutbar #rowOptions{gap:.3rem .55rem}
+.layoutbar button{padding:.25rem .4rem}
+.layoutbar small,.scrollTip{font-size:.82rem;line-height:1.35}
+.layoutbar output{min-width:2.1rem}
+.controls{grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.42rem;flex:0 1 auto;min-height:6rem;max-height:43%;align-content:start;overflow:auto}
+fieldset,.panel{padding:.52rem;margin:0 0 .45rem;min-width:0}
+legend,h3{font-size:1rem;font-weight:650}
+h3{margin:0 0 .45rem}
+label{font-size:.96rem;gap:.34rem;margin:.34rem 0;line-height:1.35}
+label input[type=range]{width:42%;min-width:2rem;flex-shrink:1}
+output{font-size:.92rem;min-width:2rem;font-variant-numeric:tabular-nums}
+.range{gap:.33rem}
+.range label{min-width:0}
+.range input{width:100%;max-width:100%}
+.checks{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .28rem}
+.checks label{align-items:flex-start;overflow-wrap:anywhere}
+.panel p{font-size:.94rem;line-height:1.45}
+.panel label,.groupRow span,.sampleRow .sampleNameButton{font-size:.96rem}
+.panel button{font-size:.94rem;margin:.16rem 0}
+.panel input,.panel select,fieldset input,fieldset select{font-size:.96rem}
+fieldset button{font-size:.96rem}
+.sampleHint{font-size:.88rem!important;line-height:1.45!important;margin:.4rem 0!important}
+#sampleList{max-height:18rem;min-height:2.3rem;padding:.18rem}
+.sampleRow{gap:.24rem;padding:.12rem}
+.sampleRow input{margin:0 .1rem}
+.sampleRow button{padding:.26rem;margin:0}
+.sampleRow button.dragGrip{flex:0 0 1.4rem;width:1.4rem;font-size:1.2rem;padding:.12rem}
+.sampleRow .inlineSampleName{font-size:.96rem;padding:.24rem .3rem}
+.legendOption{gap:.4rem}
+.legendOption .legendToggle{font-size:1rem}
+.helpDot{font-size:1rem;width:1.45rem;height:1.45rem}
+.groupBox{margin-top:.55rem;padding-top:.55rem}
+.groupRow{gap:.3rem;margin:.25rem 0}
+.groupRow button{padding:.2rem .35rem}
+#pickedCount{font-size:.85rem}
+#plotLegend{flex-basis:clamp(8rem,26%,19rem);padding:.55rem .4rem}
+#plotLegend .legendItem{font-size:.92rem;gap:.35rem;padding:.28rem .25rem;margin:0 0 .2rem}
+#plotLegend .legendItem .editableSwatch{flex:0 0 1.4rem;width:1.4rem;height:1.45rem}
+.sampleRow .editableSwatch{flex:0 0 1.1rem;width:1.1rem;height:1.45rem}
+.editableSwatch::after{width:1rem;height:3px}
+.sampleRow .editableSwatch::after{width:.8rem}
+.liftedSampleCard{font-size:.95rem;gap:.5rem;padding:.45rem .65rem}
+.liftedGrip{font-size:1.3rem}
+footer{font-size:.85rem;padding:.32rem .65rem}
+dialog{font-size:1rem;padding:1.1rem}
+dialog label{font-size:.96rem}
+dialog .note,.appearance-scale{font-size:.86rem}
+dialog h2,.appearance-heading h2{font-size:1.15rem}
+table{font-size:.9rem}
+th,td{padding:.3rem}
+td button{padding:.24rem}
+.axisContextMenu{min-width:13rem;font-size:.94rem}
+.axisContextMenu button{font-size:.94rem;padding:.43rem .55rem}
+@media(max-width:1100px){header>span{display:none}}
+@media(max-width:850px){.workspace{grid-template-columns:1fr}.graph{flex:none;height:450px;min-height:220px}.controls{max-height:none;min-height:0;grid-template-columns:1fr}.plotarea{overflow:visible}.uiScaleControl{margin-left:0}.tabs{position:static}}
+@media(max-height:700px) and (min-width:851px){.controls{max-height:36%}.graph{min-height:200px;flex-basis:200px}}

@@ -1,4 +1,4 @@
-# PlotBench v1.4_online — desktop-layout revision
+# PlotBench v1.5_online
 
 Independent static web application. AiSight Desktop v101 was used as the read-only reference. Warm eggshell default; soft graphite alternate. All processing is local JavaScript; no AI Vision, AI Plot Studio, server, telemetry, or external runtime packages. This is a partial desktop migration, not an identical port.
 
@@ -16,3 +16,6 @@ All modules still have partial feature parity. XRD: no phase database/CIF search
 
 ## Verification
 Node syntax and 12 grouped numerical/reader checks (`node selftest.js`). Chromium in-memory loaded application at 1366×768 and 1680×950: all 11 routes visible, no document overflow, no page errors. Nine specialist synthetic uploads, PNG downloads, XRD/FTIR dataset manager and rename, DRS mode changes, theme, retained datasets; two-step TGA event table and row highlight. Direct localhost navigation blocked by administrator; actual GitHub deployment not tested. Browser screenshots were generated from the packaged HTML/CSS/JS injected into Chromium (not AI images). Comparison images are supplied separately, not part of the production site.
+
+## v1.5 update
+Global Appearance dialog: brightness defaults to 65%, accent #557EBD, preferences saved locally when browser storage is available. Figure canvas backgrounds remain white. Dedicated XPS region selection, normalization, four axis controls, curve visibility, display shift, overlay/stacked/region panels, fitted peak shift table and plotted-curve CSV. CasaXPS metadata parsing adapted from v101. Reference-image style extraction, reference normalization, detached windows and full desktop feature parity remain outstanding. XPS fit metadata is not refitted. Chromium tests used injected application assets at 1366 × 768 and synthetic CasaXPS data, not live GitHub deployment; 12 existing numerical test groups passed. Upload all root application files to existing repository; no server or AI vision.

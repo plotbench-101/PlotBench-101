@@ -76,7 +76,7 @@ function scrollableStack(home){
  if(!view)return false;
  home=home||bounds(plotCurves);
  const full=home[3]-home[2],span=view[3]-view[2];
- return span<full*(1-1e-8);
+ return span<full*(1-1e-8)||view[2]>home[2]+full*1e-8||view[3]<home[3]-full*1e-8;
 }
 function stackViewport(home,scroll,w,h){
  const v=view||home,marginTop=Math.max(35,style.font*1.8),marginBottom=Math.max(60,style.font*3.1),usable=Math.max(40,h-marginTop-marginBottom);
@@ -84,7 +84,7 @@ function stackViewport(home,scroll,w,h){
  const zoom=view?Math.max(.000001,Math.min(100000,fullSpan/(v[3]-v[2]))):1;
  const extentLo=Math.min(home[2],v[2]),extentHi=Math.max(home[3],v[3]),extent=extentHi-extentLo;
  const total=Math.max(usable,Math.min(8000000,base*zoom*extent/fullSpan)),scale=total/extent;
- const spacer=$('stackScrollSpace');spacer.hidden=false;spacer.style.height=Math.max(0,total-usable)+'px';canvas.classList.add('virtualStackCanvas');
+ const spacer=$('stackScrollSpace');const travel=Math.max(0,Math.ceil(total-usable));spacer.hidden=false;spacer.style.height=travel+'px';scroll.classList.toggle('intensityScrollable',travel>0);canvas.classList.add('virtualStackCanvas');
  const key=JSON.stringify([v[2],v[3]]);
  if(virtualAnchor){scroll.scrollTop=(extentHi-virtualAnchor.value)*scale-(virtualAnchor.y-marginTop);virtualAnchor=null}
  else if(virtualViewKey!==key&&view){scroll.scrollTop=(extentHi-(v[2]+v[3])/2)*scale-usable/2}
@@ -94,7 +94,7 @@ function stackViewport(home,scroll,w,h){
  virtualStack={scale,extentHi,usable,marginTop};
  return [v[0],v[1],lo,hi]
 }
-function draw(){plotCurves=curves();updateLegend(plotCurves);let scroll=$('plotScroll'),home=bounds(plotCurves),useVirtual=scrollableStack(home),w=scroll.clientWidth,h=useVirtual?scroll.clientHeight:plotHeight(plotCurves,scroll.clientHeight);if(w<100||h<100)return;let d=Math.min(devicePixelRatio||1,2,Math.sqrt(24000000/(w*h)));canvas.style.height=h+'px';canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);if(useVirtual){axes=stackViewport(home,scroll,w,h)}else{virtualStack=null;virtualViewKey=null;virtualAnchor=null;$('stackScrollSpace').hidden=true;canvas.classList.remove('virtualStackCanvas');axes=view?(isRows()?[view[0],view[1],home[2],home[3]]:view):home}rect=render(canvas,ctx,w,h,plotCurves,axes).r;fixedAxis(axes,rect);drawAxisSelection(ctx,rect);revealSelectedPlot(plotCurves,axes,rect);if(drag&&drag.action==='zoom'){ctx.strokeStyle='#557ebd';ctx.setLineDash([5,4]);ctx.strokeRect(drag.x,drag.y,drag.cx-drag.x,drag.cy-drag.y);ctx.setLineDash([])}}
+function draw(){plotCurves=curves();updateLegend(plotCurves);let scroll=$('plotScroll'),home=bounds(plotCurves),useVirtual=scrollableStack(home),w=scroll.clientWidth,h=useVirtual?scroll.clientHeight:plotHeight(plotCurves,scroll.clientHeight);if(w<100||h<100)return;let d=Math.min(devicePixelRatio||1,2,Math.sqrt(24000000/(w*h)));canvas.style.height=h+'px';canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);if(useVirtual){axes=stackViewport(home,scroll,w,h)}else{virtualStack=null;virtualViewKey=null;virtualAnchor=null;scroll.classList.remove('intensityScrollable');$('stackScrollSpace').hidden=true;canvas.classList.remove('virtualStackCanvas');axes=view?(isRows()?[view[0],view[1],home[2],home[3]]:view):home}rect=render(canvas,ctx,w,h,plotCurves,axes).r;fixedAxis(axes,rect);drawAxisSelection(ctx,rect);revealSelectedPlot(plotCurves,axes,rect);if(drag&&drag.action==='zoom'){ctx.strokeStyle='#557ebd';ctx.setLineDash([5,4]);ctx.strokeRect(drag.x,drag.y,drag.cx-drag.x,drag.cy-drag.y);ctx.setLineDash([])}}
 function changeView(b){if(!b.every(Number.isFinite)||b[1]<=b[0]||b[3]<=b[2])return;history.push(view?view.slice():null);future=[];view=isRows()?[b[0],b[1],axes[2],axes[3]]:b;schedule()}
 function xy(e){let r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
 function data(x,y,b=axes){return [b[0]+(x-rect.l)/(rect.r-rect.l)*(b[1]-b[0]),b[3]-(y-rect.t)/(rect.b-rect.t)*(b[3]-b[2])]}

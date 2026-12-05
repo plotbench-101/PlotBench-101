@@ -159,3 +159,6 @@ td button{padding:.24rem}
 
 /* Virtual stack: render one viewport while native scrollbar spans all magnified datasets. */
 #plotScroll{overflow-anchor:none;scrollbar-gutter:stable}#plotScroll canvas.virtualStackCanvas{position:sticky;top:0;z-index:1}#stackScrollSpace{width:1px;pointer-events:none}#stackScrollSpace[hidden]{display:none}
+
+/* Keep virtual canvas + spacer in normal block flow so the spacer contributes to scrollHeight. */
+#plotScroll.intensityScrollable{display:block;overflow-y:scroll!important;overflow-x:hidden;position:relative;scrollbar-width:auto;scrollbar-color:#999 #eee}#plotScroll.intensityScrollable canvas.virtualStackCanvas{position:sticky;top:0;display:block;flex:none;margin:0}#plotScroll.intensityScrollable #stackScrollSpace{display:block;min-width:1px;flex-shrink:0}#plotScroll.intensityScrollable::-webkit-scrollbar{width:12px}#plotScroll.intensityScrollable::-webkit-scrollbar-thumb{background:#999;border:2px solid #eee;border-radius:8px}#plotScroll.intensityScrollable::-webkit-scrollbar-track{background:#eee}

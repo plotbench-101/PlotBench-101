@@ -69,7 +69,25 @@ function openAxisMenu(e,hit){e.preventDefault();closeAxisMenu();chooseAxis(hit);
 function drawAxisSelection(g,r){if(!axisSelection)return;let {axis,part}=axisSelection,f=style.font;g.save();g.strokeStyle='#557EBD';g.fillStyle='rgba(85,126,189,.09)';g.setLineDash([4,3]);let x,y,w,h;if(axis==='x'){x=r.l;y=part==='Title'?r.b+f*1.65:part==='Line'?r.b-4:r.b+6;w=r.r-r.l;h=part==='Line'?8:f*1.4}else{x=part==='Title'?4:part==='Line'?r.l-4:f*1.7;y=r.t;w=part==='Title'?f*1.5:part==='Line'?8:Math.max(4,r.l-x-5);h=r.b-r.t}g.fillRect(x,y,w,h);g.strokeRect(x,y,w,h);g.restore()}
 function fmt(v){return Number(v.toPrecision(5)).toString()}
 function render(target,g,w,h,cs,b){let r=plotMargins(g,w,h,b);if(ck('legend')&&target!==canvas&&cs.length){let layout=legendLayout(g,w,h,cs);r.r-=layout.width;r.b-=layout.bottom;}let [x0,x1,y0,y1]=b;let X=x=>r.l+(x-x0)/(x1-x0)*(r.r-r.l),Y=y=>r.b-(y-y0)/(y1-y0)*(r.b-r.t);g.fillStyle='white';g.fillRect(0,0,w,h);g.font=style.font+'px Arial';g.fillStyle='#222';g.strokeStyle='#222';g.lineWidth=1;g.beginPath();g.moveTo(r.l,r.t);g.lineTo(r.r,r.t);g.lineTo(r.r,r.b);if(style.xLine){g.moveTo(r.l,r.b);g.lineTo(r.r,r.b)}if(style.yLine){g.moveTo(r.l,r.t);g.lineTo(r.l,r.b)}g.stroke();g.textAlign='center';g.fillText(style.title,w/2,style.font+4);for(let x of axisTicks(x0,x1,r.r-r.l,'x')){let px=X(x);if(ck('grid')){g.strokeStyle='#ddd';g.beginPath();g.moveTo(px,r.b);g.lineTo(px,r.t);g.stroke()}if(style.xMarks){g.strokeStyle='#333';g.beginPath();g.moveTo(px,r.b);g.lineTo(px,r.b+5);g.stroke()}if(style.xNumbers)g.fillText(fmt(x),px,r.b+style.font+7)}g.textAlign='right';if(isRows()){if(style.yNumbers||style.yMarks)rowTicks(g,r,cs,X,Y);}else for(let y of axisTicks(y0,y1,r.b-r.t,'y')){let py=Y(y);if(ck('grid')){g.strokeStyle='#ddd';g.beginPath();g.moveTo(r.l,py);g.lineTo(r.r,py);g.stroke()}if(style.yMarks){g.strokeStyle='#333';g.beginPath();g.moveTo(r.l-5,py);g.lineTo(r.l,py);g.stroke()}if(style.yNumbers)g.fillText(fmt(y),r.l-8,py+style.font*.33)}g.textAlign='center';if(style.xTitle)g.fillText(style.xlabel||val('xs'),(r.l+r.r)/2,h-12);g.save();g.translate(style.font+3,(r.t+r.b)/2);g.rotate(-Math.PI/2);if(style.yTitle)g.fillText(style.ylabel||(isRows()?'Sample index':(['manual','auto','waterfall'].includes(layoutMode())?'Displayed intensity + offset':val('norm')==='None'?'Intensity':'Normalised intensity')),0,0);g.restore();g.save();g.beginPath();g.rect(r.l,r.t,r.r-r.l,r.b-r.t);g.clip();if(layoutMode()==='heatmap')renderHeat(g,r,cs,X,Y);else for(let c of cs){g.globalAlpha=1;g.strokeStyle=c.a.color;g.lineWidth=num('lw')*(isFocus()&&visibleFocus(c)?1.5:1);if(layoutMode()==='panels'){g.save();g.strokeStyle='#ddd';g.beginPath();g.moveTo(r.l,Y(c.displayIndex));g.lineTo(r.r,Y(c.displayIndex));g.stroke();g.restore()}g.beginPath();c.points.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1])));if(layoutMode()==='waterfall'){g.lineTo(X(c.points.at(-1)[0]),Y(c.base));g.lineTo(X(c.points[0][0]),Y(c.base));g.closePath();g.fillStyle='rgba(255,255,255,.9)';g.fill()}g.stroke();if(ck('peaks')){let yy=c.points.map(p=>p[3]),prom=(max(yy)-min(yy))*num('prom')/100;for(let i of S.findPeaks(yy,prom).idx){let p=c.points[i],x=X(p[0]),y=Y(p[1]);g.fillStyle=c.a.color;g.beginPath();g.arc(x,y,3,0,2*Math.PI);g.fill();if(ck('peakLabels')){g.textAlign='center';g.fillText(fmt(p[2]),x,y-8)}}}}g.globalAlpha=1;if(target===canvas)highlightCurve(g,r,cs,X,Y);drawRowNames(g,r,cs,Y);if(!isRows()&&phaseOwner===active()&&results.length){let k=0;for(let ph of results.filter(p=>p.visible!==false)){g.strokeStyle=colors[(k+3)%colors.length];let [tt,ii]=C.refAt(ph.ref,num('wl'),num('lo'),num('hi'));g.lineWidth=1;for(let j=0;j<tt.length;j++){let px=X(tx(tt[j]+(ph.shift||0))),base=r.b-5-k*12;g.beginPath();g.moveTo(px,base);g.lineTo(px,base-10*ii[j]/(max(ii)||1));g.stroke()}k++}}g.restore();if(ck('legend')&&target!==canvas) exportLegend(g,r,cs,w,h);if(!cs.length){g.fillStyle='#777';g.textAlign='center';g.fillText('No patterns loaded — click Add files',w/2,h/2)}return {r,X,Y}}
-function draw(){plotCurves=curves();updateLegend(plotCurves);let scroll=$('plotScroll'),w=scroll.clientWidth,h=plotHeight(plotCurves,scroll.clientHeight);if(w<100||h<100)return;let d=Math.min(devicePixelRatio||1,2,Math.sqrt(24000000/(w*h)));canvas.style.height=h+'px';canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);let home=bounds(plotCurves);axes=view?(isRows()?[view[0],view[1],home[2],home[3]]:view):home;rect=render(canvas,ctx,w,h,plotCurves,axes).r;fixedAxis(axes,rect);drawAxisSelection(ctx,rect);revealSelectedPlot(plotCurves,axes,rect);if(drag&&drag.action==='zoom'){ctx.strokeStyle='#557ebd';ctx.setLineDash([5,4]);ctx.strokeRect(drag.x,drag.y,drag.cx-drag.x,drag.cy-drag.y);ctx.setLineDash([])}}
+let virtualStack=null,virtualAnchor=null,virtualViewKey=null;
+function scrollableStack(){return ck('scrollPlot')&&['manual','auto','waterfall'].includes(layoutMode())}
+function stackViewport(home,scroll,w,h){
+ const v=view||home,marginTop=Math.max(35,style.font*1.8),marginBottom=Math.max(60,style.font*3.1),usable=Math.max(40,h-marginTop-marginBottom);
+ const fullSpan=home[3]-home[2],base=Math.max(usable,plotHeight(plotCurves,h)-marginTop-marginBottom);
+ const zoom=view?Math.max(.000001,Math.min(100000,fullSpan/(v[3]-v[2]))):1;
+ const extentLo=Math.min(home[2],v[2]),extentHi=Math.max(home[3],v[3]),extent=extentHi-extentLo;
+ const total=Math.max(usable,Math.min(8000000,base*zoom*extent/fullSpan)),scale=total/extent;
+ const spacer=$('stackScrollSpace');spacer.hidden=false;spacer.style.height=Math.max(0,total-usable)+'px';canvas.classList.add('virtualStackCanvas');
+ const key=JSON.stringify([v[2],v[3]]);
+ if(virtualAnchor){scroll.scrollTop=(extentHi-virtualAnchor.value)*scale-(virtualAnchor.y-marginTop);virtualAnchor=null}
+ else if(virtualViewKey!==key&&view){scroll.scrollTop=(extentHi-(v[2]+v[3])/2)*scale-usable/2}
+ else if(virtualViewKey!==key&&!view){scroll.scrollTop=0}
+ virtualViewKey=key;
+ const hi=extentHi-scroll.scrollTop/scale,lo=hi-usable/scale;
+ virtualStack={scale,extentHi,usable,marginTop};
+ return [v[0],v[1],lo,hi]
+}
+function draw(){plotCurves=curves();updateLegend(plotCurves);let scroll=$('plotScroll'),w=scroll.clientWidth,h=scrollableStack()?scroll.clientHeight:plotHeight(plotCurves,scroll.clientHeight);if(w<100||h<100)return;let d=Math.min(devicePixelRatio||1,2,Math.sqrt(24000000/(w*h)));canvas.style.height=h+'px';canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);let home=bounds(plotCurves);if(scrollableStack()){axes=stackViewport(home,scroll,w,h)}else{virtualStack=null;virtualViewKey=null;virtualAnchor=null;$('stackScrollSpace').hidden=true;canvas.classList.remove('virtualStackCanvas');axes=view?(isRows()?[view[0],view[1],home[2],home[3]]:view):home}rect=render(canvas,ctx,w,h,plotCurves,axes).r;fixedAxis(axes,rect);drawAxisSelection(ctx,rect);revealSelectedPlot(plotCurves,axes,rect);if(drag&&drag.action==='zoom'){ctx.strokeStyle='#557ebd';ctx.setLineDash([5,4]);ctx.strokeRect(drag.x,drag.y,drag.cx-drag.x,drag.cy-drag.y);ctx.setLineDash([])}}
 function changeView(b){if(!b.every(Number.isFinite)||b[1]<=b[0]||b[3]<=b[2])return;history.push(view?view.slice():null);future=[];view=isRows()?[b[0],b[1],axes[2],axes[3]]:b;schedule()}
 function xy(e){let r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
 function data(x,y,b=axes){return [b[0]+(x-rect.l)/(rect.r-rect.l)*(b[1]-b[0]),b[3]-(y-rect.t)/(rect.b-rect.t)*(b[3]-b[2])]}
@@ -85,7 +103,7 @@ canvas.addEventListener('wheel',e=>{
  let [x,y]=xy(e);if(!inside(x,y)||drag||!plotCurves.length||!axes)return;
  const zx=e.ctrlKey,zy=(e.ctrlKey||e.altKey)&&!isRows();
  if(!zx&&!zy){status('Y zoom is unavailable on sample-index axes. Use a line plot or change row height.');return}
- const current=(view||axes).slice();if(isRows()){current[2]=axes[2];current[3]=axes[3]}
+ const current=(virtualStack?axes:(view||axes)).slice();if(isRows()){current[2]=axes[2];current[3]=axes[3]}
  const [a,b]=data(x,y,axes),delta=(e.deltaY||e.deltaX)*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
  if(!delta)return;
  const f=Math.exp(Math.max(-1.5,Math.min(1.5,delta*.0015)));
@@ -95,7 +113,15 @@ canvas.addEventListener('wheel',e=>{
  if(!next.every(Number.isFinite)||next[1]-next[0]<1e-10||next[3]-next[2]<1e-12)return;
  const now=performance.now(),kind=zx?(zy?'xy':'x'):'y';
  if(!wheelStamp||now-wheelStamp>220||kind!==wheelAxisMode){history.push(view?view.slice():null);future=[]}
- wheelStamp=now;wheelAxisMode=kind;view=next;schedule();
+ wheelStamp=now;wheelAxisMode=kind;
+ if(virtualStack){
+  // The requested Y span is expressed relative to the full unzoomed stack.
+  // Keep the cursor's data coordinate stationary while the scroll extent grows.
+  const home=bounds(plotCurves),old=view||home,span=old[3]-old[2];
+  if(zy){const newSpan=span*f;next[2]=b-newSpan/2;next[3]=b+newSpan/2;virtualAnchor={value:b,y}}
+  else {next[2]=old[2];next[3]=old[3]}
+ }
+ view=next;schedule();
 },{passive:false});
 canvas.addEventListener('pointerdown',e=>{
  if(drag||![0,1,2].includes(e.button))return;if(e.button===0){let hit=axisHit(e);if(hit){chooseAxis(hit);canvas.focus({preventScroll:true});return}axisSelection=null;closeAxisMenu()}let [x,y]=xy(e);if(!inside(x,y)||!plotCurves.length)return;
@@ -108,10 +134,10 @@ canvas.addEventListener('pointermove',e=>{
  if(!drag||drag.pointer!==e.pointerId)return;[drag.cx,drag.cy]=xy(e);
  if(drag.action==='pan'){
   const dx=(drag.x-drag.cx)/(rect.r-rect.l)*(drag.b[1]-drag.b[0]);
-  const verticalScroll=ck('scrollPlot')&&canvas.clientHeight>$('plotScroll').clientHeight;
+  const verticalScroll=ck('scrollPlot')&&$('plotScroll').scrollHeight>$('plotScroll').clientHeight;
   const dy=isRows()||verticalScroll?0:(drag.cy-drag.y)/(rect.b-rect.t)*(drag.b[3]-drag.b[2]);
   if(verticalScroll)$('plotScroll').scrollTop=drag.scrollTop+drag.clientY-e.clientY;
-  view=[drag.b[0]+dx,drag.b[1]+dx,drag.b[2]+dy,drag.b[3]+dy];
+  view=virtualStack?[drag.b[0]+dx,drag.b[1]+dx,(drag.previous||bounds(plotCurves))[2],(drag.previous||bounds(plotCurves))[3]]:[drag.b[0]+dx,drag.b[1]+dx,drag.b[2]+dy,drag.b[3]+dy];
  }schedule();
 });
 function endPlotDrag(e,cancel=false){
@@ -205,6 +231,7 @@ function revealSelectedPlot(cs,b,r){
  if(!ck('highlightPattern')||!ck('scrollPlot'))return;
  const c=cs.find(c=>c.a===active()),box=$('plotScroll');if(!c||!box||box.scrollHeight<=box.clientHeight)return;
  const within=c.points.filter(p=>p[0]>=b[0]&&p[0]<=b[1]);const range=PBXRDLayout.range(within.length?within:c.points),y=isRows()?c.displayIndex+.5:(range[0]+range[1])/2;
+ if(virtualStack){if(y<b[2]||y>b[3])box.scrollTop=Math.max(0,(virtualStack.extentHi-y)*virtualStack.scale-virtualStack.usable/2);return}
  const py=r.b-(y-b[2])/(b[3]-b[2])*(r.b-r.t);
  if(py<box.scrollTop+30||py>box.scrollTop+box.clientHeight-30)box.scrollTop=Math.max(0,py-box.clientHeight/2)
 }
@@ -324,7 +351,7 @@ function manager(){modal('<h3>Manage datasets</h3><button id="mAdd">+ Add files<
 $('manage').onclick=manager;
 function save(name,content,type){let blob=content instanceof Blob?content:new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 function csv(){let rows=['Sample,2theta_deg,Raw_intensity,Processed_intensity'];for(let a of samples){let y=processed(a);a.x.forEach((x,i)=>rows.push('"'+a.name.replaceAll('"','""')+'",'+x+','+a.y[i]+','+y[i]))}save('XRD_data.csv',rows.join('\n'),'text/csv')}
-function figure(){let c=document.createElement('canvas'),cs=curves(),scale=style.dpi/100,w=Math.round(style.width*style.dpi),h=Math.round(plotHeight(cs,style.height*100)*scale);if(w*h>50000000){status('Figure too large: reduce DPI or row height (50 megapixel limit).');return}c.width=w;c.height=h;let g=c.getContext('2d');g.scale(scale,scale);let b=view||bounds(cs);if(isRows()){let home=bounds(cs);b=[b[0],b[1],home[2],home[3]]}render(c,g,w/scale,h/scale,cs,b);c.toBlob(b=>{if(b)save('XRD.png',b,'image/png')})}$('save').onclick=figure;
+function figure(){let c=document.createElement('canvas'),cs=curves(),scale=style.dpi/100,w=Math.round(style.width*style.dpi),h=Math.round(plotHeight(cs,style.height*100)*scale);if(w*h>50000000){status('Figure too large: reduce DPI or row height (50 megapixel limit).');return}c.width=w;c.height=h;let g=c.getContext('2d');g.scale(scale,scale);let b=virtualStack&&axes?axes.slice():view||bounds(cs);if(isRows()){let home=bounds(cs);b=[b[0],b[1],home[2],home[3]]}render(c,g,w/scale,h/scale,cs,b);c.toBlob(b=>{if(b)save('XRD.png',b,'image/png')})}$('save').onclick=figure;
 function scherrer(){modal('<h3>Scherrer crystallite size</h3><p>Enter measured peak position and FWHM in degrees 2θ. Instrumental correction assumes Gaussian broadening.</p><label>2θ (°)<input id="st" type="number" value="25.3" step=".01"></label><label>Measured FWHM (°)<input id="sb" type="number" value=".2" step=".001"></label><label>Instrument FWHM (°)<input id="si" type="number" value="0" step=".001"></label><label>Shape factor K<input id="sk" type="number" value=".9" step=".01"></label><button id="sc">Calculate</button><p id="sr"></p>');$('sc').onclick=()=>{let t=num('st'),b=num('sb'),i=num('si'),k=num('sk'),w=num('wl');$('sr').textContent=b>i&&i>=0&&t>0&&t<180&&k>0&&w>0?'Crystallite size: '+fmt(k*w/10/(Math.sqrt(b*b-i*i)*Math.PI/180*Math.cos(t*Math.PI/360)))+' nm':'Invalid peak width, position or shape factor'}}
 function peakTable(){let a=active();if(!a){status('Add a pattern first');return}let y=processed(a),p=a.x.map((x,i)=>[x,y[i]]).filter(v=>v[0]>=num('lo')&&v[0]<=num('hi')),yy=p.map(v=>v[1]),idx=S.findPeaks(yy,(max(yy)-min(yy))*num('prom')/100).idx;modal('<h3>Observed peaks — '+esc(a.name)+'</h3><table><tr><th>2θ (°)</th><th>Intensity</th><th>d (Å)</th></tr>'+idx.map(i=>'<tr><td>'+fmt(p[i][0])+'</td><td>'+fmt(p[i][1])+'</td><td>'+fmt(num('wl')/(2*Math.sin(p[i][0]*Math.PI/360)))+'</td></tr>').join('')+'</table><button id="peakCsv">Export peaks CSV</button>');$('peakCsv').onclick=()=>save('XRD_peaks.csv','2theta_deg,intensity,d_A\n'+idx.map(i=>[p[i][0],p[i][1],num('wl')/(2*Math.sin(p[i][0]*Math.PI/360))].join(',')).join('\n'),'text/csv')}
 
@@ -416,10 +443,12 @@ updateLegendNameControls();$('separateLegendNames').onchange=e=>{separateLegendN
 function originPayload(){
  const mode=layoutMode();if(!['manual','auto','overlay','focus'].includes(mode))throw Error('This prototype exports line graphs only. Select Manual stack, Auto non-overlap, Overlay or Focus.');
  const cs=curves();if(!cs.length)throw Error('Load at least one visible pattern first.');
- const b=view||bounds(cs),bb=displayGraph.getBoundingClientRect();
+ const b=virtualStack&&axes?axes.slice():view||bounds(cs),bb=displayGraph.getBoundingClientRect();
  return {schema:'plotbench.graph.v1',module:'XRD',layout:mode,figure:{width:style.width,height:style.height,displayRatio:bb.width/bb.height,font:style.font,title:style.title,lineWidth:num('lw'),legend:ck('legend'),grid:ck('grid')},axes:{x:{title:style.xlabel||val('xs'),min:b[0],max:b[1],step:style.xTick,numbers:style.xNumbers,marks:style.xMarks,showTitle:style.xTitle,line:style.xLine},y:{title:style.ylabel||(['manual','auto'].includes(mode)?'Displayed intensity + offset':val('norm')==='None'?'Intensity':'Normalised intensity'),min:b[2],max:b[3],step:style.yTick,numbers:style.yNumbers,marks:style.yMarks,showTitle:style.yTitle,line:style.yLine}},curves:cs.map(c=>({name:c.a.name,label:legendName(c.a),color:c.a.color,display:c.points.map(p=>[p[0],p[1]]),raw:c.a.x.map((x,i)=>[x,c.a.y[i]]),processed:(()=>{const y=processed(c.a);return c.a.x.map((x,i)=>[x,y[i]])})()})),warnings:[...(ck('peaks')?['Peak annotations are not included in this prototype.']:[]),...(results.length?['Phase reference markers are not included in this prototype.']:[])]}
 }
 $('originExport').onclick=()=>{try{const payload=originPayload();modal('<h3>Export editable graph to Origin</h3><p>PlotBench Connect for Chrome and its Windows native connector are required. The prototype creates editable worksheets and a line graph in Origin, then detaches. No measurement data is sent to a server.</p><p>'+esc(payload.warnings.join(' '))+'</p><p><a href="https://github.com/plotbench-101/PlotBench-101/tree/main/connect" target="_blank" rel="noopener">Installation instructions and source</a></p><button id="sendOrigin">Send to Origin</button> <button id="downloadOrigin">Download graph package</button><p id="originStatus" role="status"></p>');
  $('downloadOrigin').onclick=()=>save('XRD.pbplot',JSON.stringify(payload),'application/json');
  $('sendOrigin').onclick=()=>{const id=crypto.randomUUID();$('originStatus').textContent='Waiting for Chrome extension approval…';$('sendOrigin').disabled=true;const listener=e=>{if(e.source!==window||e.origin!==location.origin||e.data?.type!=='PB_CONNECT_RESULT'||e.data.id!==id)return;clearTimeout(timer);window.removeEventListener('message',listener);if($('originStatus'))$('originStatus').textContent=String(e.data.message||'No status received');if($('sendOrigin'))$('sendOrigin').disabled=false};const timer=setTimeout(()=>{window.removeEventListener('message',listener);if($('originStatus'))$('originStatus').textContent='No response yet. Check the extension and connector. Origin may still be processing; inspect Origin before retrying.';if($('sendOrigin'))$('sendOrigin').disabled=false},180000);window.addEventListener('message',listener);window.postMessage({type:'PB_CONNECT_EXPORT',id,payload},location.origin)}
  }catch(e){status(e.message)}};
+
+$('plotScroll').addEventListener('scroll',()=>{if(virtualStack)schedule()},{passive:true});

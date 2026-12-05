@@ -31,16 +31,63 @@ function bounds(cs){if(!cs.length)return [5,90,0,1];let xs=cs.flatMap(c=>c.point
 function ticks(a,b,n=6){let raw=(b-a)/n;if(!(raw>0))return [];let p=10**Math.floor(Math.log10(raw)),s=[1,2,2.5,5,10].find(v=>v*p>=raw)*p,r=[];for(let x=Math.ceil(a/s)*s;x<=b+s*1e-8&&r.length<30;x+=s)r.push(x);return r}
 function fmt(v){return Number(v.toPrecision(5)).toString()}
 function render(target,g,w,h,cs,b){let r={l:76,t:35,r:w-25,b:h-60};if(ck('legend')&&target!==canvas&&cs.length){let layout=legendLayout(g,w,h,cs);r.r-=layout.width;r.b-=layout.bottom;}let [x0,x1,y0,y1]=b;let X=x=>r.l+(x-x0)/(x1-x0)*(r.r-r.l),Y=y=>r.b-(y-y0)/(y1-y0)*(r.b-r.t);g.fillStyle='white';g.fillRect(0,0,w,h);g.font=style.font+'px Arial';g.fillStyle='#222';g.strokeStyle='#222';g.lineWidth=1;g.strokeRect(r.l,r.t,r.r-r.l,r.b-r.t);g.textAlign='center';g.fillText(style.title,w/2,20);for(let x of ticks(x0,x1)){let px=X(x);g.strokeStyle=ck('grid')?'#ddd':'#333';g.beginPath();g.moveTo(px,r.b+5);g.lineTo(px,ck('grid')?r.t:r.b);g.stroke();g.fillText(fmt(x),px,r.b+19)}g.textAlign='right';if(isRows())rowTicks(g,r,cs,X,Y);else for(let y of ticks(y0,y1)){let py=Y(y);g.strokeStyle=ck('grid')?'#ddd':'#333';g.beginPath();g.moveTo(r.l-5,py);g.lineTo(ck('grid')?r.r:r.l,py);g.stroke();g.fillText(fmt(y),r.l-8,py+4)}g.textAlign='center';g.fillText(style.xlabel||val('xs'),(r.l+r.r)/2,h-12);g.save();g.translate(18,(r.t+r.b)/2);g.rotate(-Math.PI/2);g.fillText(isRows()?'Sample index':style.ylabel||(['manual','auto','waterfall'].includes(layoutMode())?'Displayed intensity + offset':val('norm')==='None'?'Intensity':'Normalised intensity'),0,0);g.restore();g.save();g.beginPath();g.rect(r.l,r.t,r.r-r.l,r.b-r.t);g.clip();if(layoutMode()==='heatmap')renderHeat(g,r,cs,X,Y);else for(let c of cs){g.globalAlpha=visibleFocus(c)?1:.18;g.strokeStyle=visibleFocus(c)?c.a.color:'#888';g.lineWidth=num('lw')*(isFocus()&&visibleFocus(c)?1.5:1);if(layoutMode()==='panels'){g.save();g.strokeStyle='#ddd';g.beginPath();g.moveTo(r.l,Y(c.displayIndex));g.lineTo(r.r,Y(c.displayIndex));g.stroke();g.restore()}g.beginPath();c.points.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1])));if(layoutMode()==='waterfall'){g.lineTo(X(c.points.at(-1)[0]),Y(c.base));g.lineTo(X(c.points[0][0]),Y(c.base));g.closePath();g.fillStyle='rgba(255,255,255,.9)';g.fill()}g.stroke();if(ck('peaks')){let yy=c.points.map(p=>p[3]),prom=(max(yy)-min(yy))*num('prom')/100;for(let i of S.findPeaks(yy,prom).idx){let p=c.points[i],x=X(p[0]),y=Y(p[1]);g.fillStyle=c.a.color;g.beginPath();g.arc(x,y,3,0,2*Math.PI);g.fill();if(ck('peakLabels')){g.textAlign='center';g.fillText(fmt(p[2]),x,y-8)}}}}g.globalAlpha=1;drawRowNames(g,r,cs,Y);if(!isRows()&&phaseOwner===active()&&results.length){let k=0;for(let ph of results.filter(p=>p.visible!==false)){g.strokeStyle=colors[(k+3)%colors.length];let [tt,ii]=C.refAt(ph.ref,num('wl'),num('lo'),num('hi'));g.lineWidth=1;for(let j=0;j<tt.length;j++){let px=X(tx(tt[j]+(ph.shift||0))),base=r.b-5-k*12;g.beginPath();g.moveTo(px,base);g.lineTo(px,base-10*ii[j]/(max(ii)||1));g.stroke()}k++}}g.restore();if(ck('legend')&&target!==canvas) exportLegend(g,r,cs,w,h);if(!cs.length){g.fillStyle='#777';g.textAlign='center';g.fillText('No patterns loaded — click Add files',w/2,h/2)}return {r,X,Y}}
-function draw(){plotCurves=curves();updateLegend(plotCurves);let scroll=$('plotScroll'),w=scroll.clientWidth,h=plotHeight(plotCurves,scroll.clientHeight);if(w<100||h<100)return;let d=Math.min(devicePixelRatio||1,2,Math.sqrt(24000000/(w*h)));canvas.style.height=h+'px';canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);let home=bounds(plotCurves);axes=view?(isRows()?[view[0],view[1],home[2],home[3]]:view):home;fixedAxis(axes);rect=render(canvas,ctx,w,h,plotCurves,axes).r;if(drag&&mode==='zoom'){ctx.strokeStyle='#557ebd';ctx.setLineDash([5,4]);ctx.strokeRect(drag.x,drag.y,drag.cx-drag.x,drag.cy-drag.y);ctx.setLineDash([])}}
+function draw(){plotCurves=curves();updateLegend(plotCurves);let scroll=$('plotScroll'),w=scroll.clientWidth,h=plotHeight(plotCurves,scroll.clientHeight);if(w<100||h<100)return;let d=Math.min(devicePixelRatio||1,2,Math.sqrt(24000000/(w*h)));canvas.style.height=h+'px';canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);let home=bounds(plotCurves);axes=view?(isRows()?[view[0],view[1],home[2],home[3]]:view):home;fixedAxis(axes);rect=render(canvas,ctx,w,h,plotCurves,axes).r;if(drag&&drag.action==='zoom'){ctx.strokeStyle='#557ebd';ctx.setLineDash([5,4]);ctx.strokeRect(drag.x,drag.y,drag.cx-drag.x,drag.cy-drag.y);ctx.setLineDash([])}}
 function changeView(b){if(!b.every(Number.isFinite)||b[1]<=b[0]||b[3]<=b[2])return;history.push(view?view.slice():null);future=[];view=isRows()?[b[0],b[1],axes[2],axes[3]]:b;schedule()}
 function xy(e){let r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
 function data(x,y,b=axes){return [b[0]+(x-rect.l)/(rect.r-rect.l)*(b[1]-b[0]),b[3]-(y-rect.t)/(rect.b-rect.t)*(b[3]-b[2])]}
 function inside(x,y){return rect&&x>=rect.l&&x<=rect.r&&y>=rect.t&&y<=rect.b}
-canvas.addEventListener('wheel',e=>{let [x,y]=xy(e);if(!inside(x,y))return;if(ck('scrollPlot')&&!e.ctrlKey&&!e.shiftKey&&canvas.clientHeight>$('plotScroll').clientHeight)return;e.preventDefault();let [a,b]=data(x,y),f=Math.exp(Math.max(-2,Math.min(2,e.deltaY*.0015)));changeView([a+(axes[0]-a)*f,a+(axes[1]-a)*f,b+(axes[2]-b)*f,b+(axes[3]-b)*f])},{passive:false});
-canvas.addEventListener('pointerdown',e=>{let [x,y]=xy(e);if(!inside(x,y))return;drag={x,y,cx:x,cy:y,b:axes.slice()};canvas.setPointerCapture(e.pointerId)});
-canvas.addEventListener('pointermove',e=>{if(!drag)return;[drag.cx,drag.cy]=xy(e);if(mode==='pan'){let a=data(drag.x,drag.y,drag.b),b=data(drag.cx,drag.cy,drag.b);view=[drag.b[0]+a[0]-b[0],drag.b[1]+a[0]-b[0],drag.b[2]+a[1]-b[1],drag.b[3]+a[1]-b[1]]}schedule()});
-canvas.addEventListener('pointerup',e=>{if(!drag)return;let [x,y]=xy(e),d=drag;drag=null;if(mode==='zoom'&&Math.abs(x-d.x)>5&&(isRows()||Math.abs(y-d.y)>5)){let a=data(x,y,d.b),b=data(d.x,d.y,d.b);changeView([Math.min(a[0],b[0]),Math.max(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[1],b[1])])}else if(mode==='pan'){history.push(d.b);future=[]}else if(mode==='inspect'&&plotCurves.length){let [a,yy]=data(x,y),best=null,dist=Infinity;for(let c of plotCurves.filter(c=>!isRows()||c.displayIndex===Math.floor(yy)))for(let p of c.points){let q=Math.abs(p[0]-a);if(q<dist){dist=q;best={c,p}}}if(best)status(best.c.a.name+' · 2θ '+fmt(best.p[2])+'° · intensity '+fmt(best.p[3]))}schedule()});canvas.addEventListener('pointercancel',()=>{drag=null;schedule()});
-$('home').onclick=()=>{history.push(view);view=null;future=[];schedule()};$('back').onclick=()=>{if(history.length){future.push(view);view=history.pop();schedule()}};$('forward').onclick=()=>{if(future.length){history.push(view);view=future.pop();schedule()}};for(let m of ['pan','zoom','inspect'])$(m).onclick=()=>{mode=m;for(let k of ['pan','zoom','inspect'])$(k).classList.toggle('active',k===m)};$('inspect').click();
+let wheelStamp=0;
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('auxclick',e=>{if(e.button===1||e.button===2)e.preventDefault()});
+canvas.addEventListener('wheel',e=>{
+ let [x,y]=xy(e);if(!inside(x,y)||drag||!plotCurves.length)return;
+ e.preventDefault();
+ if(e.shiftKey&&ck('scrollPlot')){$('plotScroll').scrollTop+=e.deltaY||e.deltaX;return}
+ const current=view||axes,[a,b]=data(x,y,current),delta=(e.deltaY||e.deltaX)*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
+ if(!delta)return;
+ const f=Math.exp(Math.max(-1.5,Math.min(1.5,delta*.0015)));
+ const next=[a+(current[0]-a)*f,a+(current[1]-a)*f,b+(current[2]-b)*f,b+(current[3]-b)*f];
+ if(isRows()){next[2]=axes[2];next[3]=axes[3]}
+ if(!next.every(Number.isFinite)||next[1]-next[0]<1e-10||next[3]-next[2]<1e-12)return;
+ const now=performance.now();if(!wheelStamp||now-wheelStamp>220){history.push(view?view.slice():null);future=[]}wheelStamp=now;view=next;schedule();
+},{passive:false});
+canvas.addEventListener('pointerdown',e=>{
+ if(drag||![0,1,2].includes(e.button))return;let [x,y]=xy(e);if(!inside(x,y)||!plotCurves.length)return;
+ e.preventDefault();wheelStamp=0;
+ const action=e.button===1||e.button===2?'pan':mode;
+ drag={x,y,cx:x,cy:y,b:axes.slice(),previous:view?view.slice():null,action,pointer:e.pointerId,scrollTop:$('plotScroll').scrollTop,clientY:e.clientY};
+ canvas.setPointerCapture(e.pointerId);if(action==='pan')canvas.classList.add('panning');
+});
+canvas.addEventListener('pointermove',e=>{
+ if(!drag||drag.pointer!==e.pointerId)return;[drag.cx,drag.cy]=xy(e);
+ if(drag.action==='pan'){
+  const dx=(drag.x-drag.cx)/(rect.r-rect.l)*(drag.b[1]-drag.b[0]);
+  const verticalScroll=ck('scrollPlot')&&canvas.clientHeight>$('plotScroll').clientHeight;
+  const dy=isRows()||verticalScroll?0:(drag.cy-drag.y)/(rect.b-rect.t)*(drag.b[3]-drag.b[2]);
+  if(verticalScroll)$('plotScroll').scrollTop=drag.scrollTop+drag.clientY-e.clientY;
+  view=[drag.b[0]+dx,drag.b[1]+dx,drag.b[2]+dy,drag.b[3]+dy];
+ }schedule();
+});
+function endPlotDrag(e,cancel=false){
+ if(!drag||drag.pointer!==e.pointerId)return;
+ const [x,y]=xy(e),d=drag;drag=null;canvas.classList.remove('panning');
+ if(cancel){view=d.previous;$('plotScroll').scrollTop=d.scrollTop;schedule();return}
+ if(d.action==='zoom'&&Math.abs(x-d.x)>5&&(isRows()||Math.abs(y-d.y)>5)){
+  let a=data(x,y,d.b),b=data(d.x,d.y,d.b);
+  changeView([Math.min(a[0],b[0]),Math.max(a[0],b[0]),isRows()?d.b[2]:Math.min(a[1],b[1]),isRows()?d.b[3]:Math.max(a[1],b[1])]);
+ }else if(d.action==='pan'){
+  if(Math.abs(x-d.x)>1||Math.abs(e.clientY-d.clientY)>1){history.push(d.previous);future=[]}
+  else view=d.previous;
+ }else if(d.action==='inspect'&&plotCurves.length){
+  let [a,yy]=data(x,y),best=null,dist=Infinity;
+  for(let c of plotCurves.filter(c=>!isRows()||c.displayIndex===Math.floor(yy)))for(let p of c.points){let q=Math.abs(p[0]-a);if(q<dist){dist=q;best={c,p}}}
+  if(best)status(best.c.a.name+' · 2θ '+fmt(best.p[2])+'° · intensity '+fmt(best.p[3]));
+ }schedule()
+}
+canvas.addEventListener('pointerup',e=>endPlotDrag(e));
+canvas.addEventListener('pointercancel',e=>endPlotDrag(e,true));
+canvas.addEventListener('lostpointercapture',e=>endPlotDrag(e,true));
+$('home').onclick=()=>{wheelStamp=0;history.push(view);view=null;future=[];schedule()};$('back').onclick=()=>{wheelStamp=0;if(history.length){future.push(view);view=history.pop();schedule()}};$('forward').onclick=()=>{wheelStamp=0;if(future.length){history.push(view);view=future.pop();schedule()}};for(let m of ['pan','zoom','inspect'])$(m).onclick=()=>{mode=m;for(let k of ['pan','zoom','inspect'])$(k).classList.toggle('active',k===m)};$('inspect').click();
 
 function measurementStamp(text){
  for(const line of text.split(/\r?\n/).slice(0,250)){

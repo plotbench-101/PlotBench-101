@@ -15,3 +15,5 @@ body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}header{pad
 
 /* Translucent lifted card: only the surface is transparent, not the label. */
 .liftedSampleCard{background:color-mix(in srgb,var(--pb-control) 50%,transparent);border:1.5px solid color-mix(in srgb,var(--pb-accent) 82%,transparent);box-shadow:0 6px 16px rgba(0,0,0,.20),0 2px 5px rgba(0,0,0,.12);backdrop-filter:none;opacity:1}.liftedName{font-weight:650;text-shadow:0 0 2px var(--pb-control),0 0 4px var(--pb-control)}
+
+#plotLegend .legendItem{display:flex;width:100%;text-align:left;background:transparent;color:#222;border:1px solid transparent;border-radius:5px;padding:5px 4px;cursor:pointer;margin:0 0 3px;white-space:normal}#plotLegend .legendItem:hover{background:#edf2f8}#plotLegend .legendItem.selected{background:#dce7f7;border-color:#557ebd;font-weight:650}#plotLegend .legendItem.selected i{height:5px}#plotLegend .legendItem span{flex:1;overflow-wrap:anywhere}

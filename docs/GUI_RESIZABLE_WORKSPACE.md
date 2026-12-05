@@ -1,0 +1,3 @@
+# Resizable workspace standard
+
+All active modules use draggable horizontal and vertical dividers, with keyboard arrows, double-click reset, module-specific remembered sizes, and responsive fallbacks. Lower panels have independent width and height adjustments; only manually shortened panels scroll internally. Preserve dataset identities and analysis state during resizing. Default controls retain natural height. DRS keeps its existing plot splitters; XRD/FTIR/TGA share sidebar, plot height and legend width controls; TGA also has results width and expanded DTG height. Test live browser interactions and narrow windows before declaring full validation.

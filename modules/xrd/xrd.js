@@ -360,3 +360,17 @@ $('backLauncher').addEventListener('click',confirmLauncher);document.querySelect
 window.addEventListener('beforeunload',e=>{if(hasAnalysis()&&!allowLauncherExit){e.preventDefault();e.returnValue=''}});
 
 updateLegendNameControls();$('separateLegendNames').onchange=e=>{separateLegendNames=e.target.checked;updateLegendNameControls();schedule()};$('legendHelp').onclick=()=>{let h=$('legendHelpText');h.hidden=!h.hidden;$('legendHelp').setAttribute('aria-expanded',String(!h.hidden))};
+
+(function wireGraphScroll(){
+ const column=document.querySelector('.plotColumn'),inner=$('plotScroll'),outer=document.querySelector('.plotarea');
+ function consume(el,delta,axis){if(!el||!delta)return delta;const key=axis==='x'?'scrollLeft':'scrollTop',before=el[key],limit=axis==='x'?el.scrollWidth-el.clientWidth:el.scrollHeight-el.clientHeight;if(limit<=0)return delta;const target=Math.max(0,Math.min(limit,before+delta));el[key]=target;return delta-(target-before)}
+ column.addEventListener('wheel',e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey||e.defaultPrevented)return;
+  const factor=e.deltaMode===1?16:e.deltaMode===2?Math.max(1,inner.clientHeight):1;
+  let dy=e.deltaY*factor,dx=e.deltaX*factor;
+  if(e.shiftKey&&!dx){dx=dy;dy=0}
+  const restY=consume(inner,dy,'y'),restX=consume(inner,dx,'x');
+  const finalY=consume(outer,restY,'y'),finalX=consume(outer,restX,'x');
+  if(Math.abs(finalY-dy)>.01||Math.abs(finalX-dx)>.01)e.preventDefault();
+ },{passive:false});
+})();

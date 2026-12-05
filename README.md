@@ -1,4 +1,19 @@
-# PlotBench v1.7.0 online
+# PlotBench v1.8.0 online
+
+## v1.8.0 repair release
+This build preserves the eleven v1.7 analysis modules and all bundled vendor libraries. Upload the entire extracted archive into the existing repository root. Do not upload the ZIP itself.
+
+- SEM/TEM: image fit and zoom, visible calibration line, nm/µm calibration input, collapsible segmentation options, permanently accessible analysis/cancel and manual tools, histogram controls beside measurements, manual-versus-automatic provenance preserved across undo and project reopening, overlapping automatic outlines skipped when manual outlines already exist. Automatic segmentation uses a same-origin Web Worker on GitHub Pages; a small-image synchronous fallback is available if workers cannot load. Browser-native image decoding remains the limit for TIFF; export lossless PNG when TIFF is unsupported.
+- All studios: more responsive workspace panels and import status, import and project loading retain their original module when navigation occurs during asynchronous reads, XRF projects can retain XYZ rows, XPS region tabs wrap. Scientific algorithms otherwise retained.
+- Appearance: 65% brightness and #557EBD accent on first use or Reset to defaults; existing browser preferences remain respected.
+- GitHub Actions: regression tests run before deployment, generated `_site` is excluded from the copy, and commit-based asset versioning remains enabled. The SEM worker inherits the same version query for its engine script.
+
+### Verification for this release
+- `node selftest.js`: 46 checks (44 existing plus manual-outline provenance and worker message-handler equivalence).
+- `node --check` on every root JavaScript file.
+- Chromium at 1366×768: all 11 routes opened; 9 specialist studios imported representative data, navigated sidebar tabs and available plot selectors, and generated nonempty CSV, PNG and JSON payloads; XRD/FTIR dataset managers and XPS N 1s/O 1s switching worked. SEM synthetic image: fit, calibration, manual tracing, automatic segmentation, undo, exports and project reopening passed. Magnetic: fixture import, styling and fit. Appearance reset passed. No page errors in the browser interaction run.
+- Browser navigation to local HTTP and file URLs was blocked by the test environment. The browser test therefore injected the actual packaged assets in order, and used the small-image fallback for SEM; the worker handler was separately exercised in Node. Actual GitHub deployment and worker URL loading were not verified. The optional smoke test is `tests/browser_smoke.py` (install `playwright` and `Pillow`, then `playwright install chromium`; optionally set `PLOTBENCH_CHROMIUM` to a system Chromium executable).
+- Real instrument files, TIFF variants, live COD requests, every analysis parameter combination, and actual PPTX/Origin imports were not exhaustively tested for this release. Historical parity claims below describe prior versions, not new independent verification.
 
 ## v1.7.0: remaining desktop v101 features, each checked against the desktop Python code
 - **XRD phase identification** (new `phase.js`, `phaseui.js`, *Phase ID* tab): desktop CIF reader with symmetry expansion, kinematic reference patterns (form factors, Debye–Waller, Lorentz-polarisation, hkl grouping), zero-shift matching, figure of merit, candidate de-duplication, top-N ranking, reference sticks, matched-peak circles, hkl labels and a text report. Two sources: *Search COD (online)* queries the Crystallography Open Database directly from the browser; *Add CIF files* + *Match loaded CIFs* works fully offline with your own CIFs. If the COD server refuses browser requests, the page says so and points to the CIF route. Patterns, hkl and scores are identical to the desktop (rutile, NaCl, 1e-15).

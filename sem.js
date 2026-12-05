@@ -95,7 +95,7 @@ function outlines(L,w,h,n){let out=Array.from({length:n+1},()=>[]),lab=(x,y)=>x<
   let c=[];for(let i=0;i<pts.length;i++){let p=pts[(i+pts.length-1)%pts.length],q=pts[i],r=pts[(i+1)%pts.length];if((q[0]-p[0])*(r[1]-q[1])-(q[1]-p[1])*(r[0]-q[0])!==0)c.push(q)}out[k]=c}return out}
 // ------------------------------------------------------------ measurements
 const shoelace=p=>{let a=0;for(let i=0;i<p.length;i++){let q=p[(i+1)%p.length];a+=p[i][0]*q[1]-q[0]*p[i][1]}return a/2};
-const isCrack=p=>p.length>=4&&p.every((v,i)=>{let q=p[(i+1)%p.length];return Number.isInteger(v[0])&&Number.isInteger(v[1])&&(v[0]===q[0]||v[1]===q[1])});
+const isCrack=p=>p._auto!==false&&p.length>=4&&p.every((v,i)=>{let q=p[(i+1)%p.length];return Number.isInteger(v[0])&&Number.isInteger(v[1])&&(v[0]===q[0]||v[1]===q[1])});
 function midContour(p){let c=[];for(let i=0;i<p.length;i++){let a=p[i],b=p[(i+1)%p.length],dx=Math.sign(b[0]-a[0]),dy=Math.sign(b[1]-a[1]),n=Math.abs(b[0]-a[0])+Math.abs(b[1]-a[1]);for(let k=0;k<n;k++)c.push([a[0]+dx*(k+.5),a[1]+dy*(k+.5)])}return c}
 function hull(pts){let p=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]),cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),lo=[],up=[];for(const q of p){while(lo.length>=2&&cr(lo.at(-2),lo.at(-1),q)<=0)lo.pop();lo.push(q)}for(const q of p.reverse()){while(up.length>=2&&cr(up.at(-2),up.at(-1),q)<=0)up.pop();up.push(q)}lo.pop();up.pop();return lo.concat(up)}
 function dp(c0,eps){// OpenCV approxPolyDP (closed curve) -> number of vertices

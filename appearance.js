@@ -1,7 +1,7 @@
 /* Global appearance preferences; no scientific data is stored here. */
 (function(){
 'use strict';
-const key='plotbench.appearance.v2', defaults={brightness:100,accent:'#3B6FD4'};
+const key='plotbench.appearance.v2', defaults={brightness:65,accent:'#557EBD'};
 const root=document.documentElement;
 const valid=(v)=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
 function normalize(v){return {brightness:Number.isFinite(Number(v?.brightness))&&v?.brightness!=null?Math.min(100,Math.max(15,Math.round(Number(v.brightness)))):defaults.brightness,accent:valid(v?.accent)?v.accent.toUpperCase():defaults.accent};}

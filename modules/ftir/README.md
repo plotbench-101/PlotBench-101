@@ -1,0 +1,1 @@
+FTIR preview 1, based on supplied AiSight v101 Python source and GUI guidelines v2.0. Syntax, three parser fixtures, conversion and chemistry filtering passed. Browser testing, full numerical parity, SVG, vibration viewer, style presets, export legend placement and Origin deferred. No user measurement data committed.

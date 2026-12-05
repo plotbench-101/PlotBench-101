@@ -3,7 +3,7 @@ const modules=[['XRD','Diffraction & phase analysis','#2168ab','2θ (°)','Inten
 const paths=['M5 55H20L24 25 28 55H43L47 4 51 55H65L70 36 74 55H112','M5 8H20Q25 8 28 42T36 8H48Q53 8 56 48T64 8H78Q85 8 88 34T96 8H112','M5 8H42Q58 8 67 34T90 54H112','M5 55Q17 55 27 15T48 48Q55 65 67 16T89 49Q100 55 112 55','M5 8H25Q36 8 43 23H63Q74 23 81 45H112','M5 55Q30 55 43 21T62 12Q76 55 112 55','M5 55H18L22 30 26 55H43L47 4 51 55H70L74 21 78 55H112','M5 55Q9 23 28 20H80Q94 20 100 8H112','M5 55Q25 55 35 22T68 22Q84 55 112 55','M15 12L37 5 46 28 24 35Z M60 10L82 17 75 40 53 33Z M28 42L49 36 56 56 35 61Z','M5 8Q16 44 43 49T112 55'];
 const ids=['xrd','ftir','drs','xps','tga','pl','xrf','bet','emerson','sem','magnetic'];
 // Add a relative entry URL here only after a module is approved and tested.
-const readyModules = Object.freeze({xrd:"./modules/xrd/",ftir:"./modules/ftir/?v=9",tga:"./modules/tga/?v=4",drs:"./modules/drs/?v=1"});
+const readyModules = Object.freeze({xrd:"./modules/xrd/",ftir:"./modules/ftir/?v=9",tga:"./modules/tga/?v=4",drs:"./modules/drs/?v=4"});
 const grid=document.getElementById('modules');
 for(const [i,m] of modules.entries()){
  const ready=Object.hasOwn(readyModules,ids[i]);

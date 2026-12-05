@@ -151,3 +151,6 @@ td button{padding:.24rem}
 .plotarea>.layoutbar{flex-shrink:0}
 .plotarea{overflow:auto;min-height:0}
 @media(max-width:850px){.plotarea>.controls{grid-template-columns:1fr}}
+
+/* Proportional graph display: width fit by default, full controls remain below. */
+.graph.customGraphSize{min-height:180px;min-width:320px}.graphSizeControls input[type=checkbox]{width:.9rem;height:.9rem}.graphSizeControls label{white-space:nowrap}#originExport{font-weight:600}

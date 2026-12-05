@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "PlotBench Connect",
+  "version": "0.1.0",
+  "description": "Send editable PlotBench line graphs to local Origin on Windows.",
+  "permissions": [
+    "nativeMessaging"
+  ],
+  "host_permissions": [
+    "https://plotbench-101.github.io/PlotBench-101/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://plotbench-101.github.io/PlotBench-101/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "PlotBench Connect",
+    "default_popup": "popup.html"
+  }
+}

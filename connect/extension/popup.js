@@ -1,0 +1,1 @@
+document.getElementById('check').onclick=async()=>{const r=document.getElementById('result');r.textContent='Checking…';try{const v=await chrome.runtime.sendMessage({type:'ping'});r.textContent=v.message}catch(e){r.textContent=e.message}};

@@ -1,0 +1,24 @@
+# PlotBench Connect 0.1 — development prototype
+
+Windows + Chrome + a licensed Origin/OriginPro installation supporting external Python automation. No store publication, signed installer or Windows integration test yet.
+
+## Install for testing
+1. Download the repository ZIP from the green Code button; extract it.
+2. Open chrome://extensions, turn on Developer mode, select Load unpacked, choose the connect/extension folder.
+3. Copy the extension ID (32 letters). Keep this folder in place.
+4. Install 64-bit Python 3 (with py launcher) if needed. Open PowerShell in connect/native. Run:
+   powershell -NoProfile -File .\install.ps1 -ExtensionId YOUR_EXTENSION_ID
+   If local policy prohibits scripts, consult your IT administrator; do not bypass institutional restrictions.
+   The script creates an isolated build environment, installs originpro and PyInstaller, builds a console native host, copies it to LocalAppData, and registers the host for the current Windows user. No administrator access expected unless IT policies require it.
+5. Reload the extension and click its popup > Check native connector. This checks native messaging and package availability, not Origin licensing.
+6. Open https://plotbench-101.github.io/PlotBench-101/modules/xrd/?v=25, add patterns, choose a line layout, click Export to Origin > Send to Origin, approve the confirmation.
+7. Origin should create new editable worksheets and a graph. Inspect colours, order, custom labels, displayed coordinates and axes. The host detaches; no project is automatically saved or overwritten. If Origin is already open, automation may use a separate or existing session depending on the installed Origin version. Test on a disposable project first.
+
+## Scope
+Supported: overlay, manual/auto stack, focus line curves; raw, processed and exact displayed XY columns; graph colour and axis range/tick mapping; best-effort line width and legend labels. Not implemented: full visibility mapping, exact graph geometry, font styling, phase markers, peak labels, heatmap, waterfall and panel export. No file-import handler for .pbplot yet; download is a portable data fallback. No automatic reconnect or project replacement.
+
+Native messages limited to 60 MB and two million total XY pairs. No arbitrary commands, network listener or external service. Explicit confirmation on each export. Browser extension restricted to PlotBench URL; host registration uses exact extension ID. Native host validates schema and numeric data before invoking Origin. Only user-approved source code/builds should be installed.
+
+Uninstall: run uninstall.ps1 and remove the extension in Chrome. To distribute later, publish the extension, register its store ID, and package/test/sign a prebuilt Windows connector.
+
+References: https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging ; https://docs.originlab.com/externalpython/ ; https://docs.originlab.com/python/examples/graphing/

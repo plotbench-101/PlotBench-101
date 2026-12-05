@@ -1,0 +1,4 @@
+JSZip 3.10.1 (bundled inside pptxgen.bundle.js)
+Copyright (c) 2009-2016 Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso
+Dual licensed under the MIT license or GPLv3; used here under the MIT license.
+https://github.com/Stuk/jszip/blob/main/LICENSE.markdown

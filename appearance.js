@@ -1,10 +1,10 @@
 /* Global appearance preferences; no scientific data is stored here. */
 (function(){
 'use strict';
-const key='plotbench.appearance.v1', defaults={brightness:65,accent:'#557EBD'};
+const key='plotbench.appearance.v2', defaults={brightness:100,accent:'#3B6FD4'};
 const root=document.documentElement;
 const valid=(v)=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
-function normalize(v){return {brightness:Number.isFinite(Number(v?.brightness))&&v?.brightness!=null?Math.min(100,Math.max(15,Math.round(Number(v.brightness)))):65,accent:valid(v?.accent)?v.accent.toUpperCase():defaults.accent};}
+function normalize(v){return {brightness:Number.isFinite(Number(v?.brightness))&&v?.brightness!=null?Math.min(100,Math.max(15,Math.round(Number(v.brightness)))):defaults.brightness,accent:valid(v?.accent)?v.accent.toUpperCase():defaults.accent};}
 let state={...defaults};try{state=normalize(JSON.parse(localStorage.getItem(key))||defaults);}catch{}
 const rgb=n=>`rgb(${n},${n},${n})`;
 function luminance(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);}

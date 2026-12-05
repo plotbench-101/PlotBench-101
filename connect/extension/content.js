@@ -10,3 +10,10 @@ window.addEventListener('message',async e=>{
  busy=true;
  try{const response=await chrome.runtime.sendMessage({type:'export',payload});reply(response?.message||'No response from connector.')}catch(err){reply(String(err.message||err))}finally{busy=false}
 });
+
+window.addEventListener('message',async e=>{
+ if(e.source!==window||e.origin!==location.origin||!location.pathname.startsWith('/PlotBench-101/')||e.data?.type!=='PB_COD_REQUEST')return;
+ const {id,path}=e.data;if(typeof id!=='string'||id.length>100||typeof path!=='string')return;
+ let r;try{r=await chrome.runtime.sendMessage({type:'cod',path})}catch(err){r={ok:false,message:String(err.message||err)}}
+ window.postMessage({type:'PB_COD_RESULT',id,...r},location.origin)
+});

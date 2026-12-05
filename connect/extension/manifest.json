@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "PlotBench Connect",
-  "version": "0.1.0",
-  "description": "Send editable PlotBench line graphs to local Origin on Windows.",
+  "version": "0.2.0",
+  "description": "Retrieve COD references and send editable PlotBench graphs to Origin.",
   "permissions": [
     "nativeMessaging"
   ],
   "host_permissions": [
-    "https://plotbench-101.github.io/PlotBench-101/*"
+    "https://plotbench-101.github.io/PlotBench-101/*",
+    "https://www.crystallography.net/cod/*"
   ],
   "background": {
     "service_worker": "worker.js"

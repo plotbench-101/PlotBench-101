@@ -22,3 +22,6 @@ Native messages limited to 60 MB and two million total XY pairs. No arbitrary co
 Uninstall: run uninstall.ps1 and remove the extension in Chrome. To distribute later, publish the extension, register its store ID, and package/test/sign a prebuilt Windows connector.
 
 References: https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging ; https://docs.originlab.com/externalpython/ ; https://docs.originlab.com/python/examples/graphing/
+
+## v0.2: COD search
+Reload the unpacked extension from the updated source and approve the COD host permission. The website first attempts direct COD access and uses the extension only if needed. No Windows native host is needed for COD. Only public search terms and CIF identifiers are transmitted; raw experimental data stays local. Manual CIF import remains available. Online browser/CORS and Origin integration tests remain pending.

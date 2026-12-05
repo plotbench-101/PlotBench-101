@@ -144,3 +144,10 @@ td button{padding:.24rem}
 
 /* Let ordinary wheel gestures reach the outer resized graph viewport. */
 #plotScroll,.graph canvas{overscroll-behavior:auto}
+
+/* Revision 24: controls always occupy their natural height; scroll the workspace, never the control panel. */
+.plotarea>.controls{flex:0 0 auto;min-height:0;max-height:none; height:auto;overflow:visible;align-content:start;align-items:stretch;width:100%;min-width:0}
+.plotarea>.controls>fieldset{min-width:0;max-height:none;overflow:visible;height:auto}
+.plotarea>.layoutbar{flex-shrink:0}
+.plotarea{overflow:auto;min-height:0}
+@media(max-width:850px){.plotarea>.controls{grid-template-columns:1fr}}

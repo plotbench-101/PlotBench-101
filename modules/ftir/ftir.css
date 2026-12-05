@@ -178,3 +178,19 @@ td button{padding:.24rem}
 
 /* Dataset manager only: sticky close control and outside-click dismissal. */
 #modal.datasetManager{padding-top:0}#modal.datasetManager .managerHeader{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;padding:.9rem 0 .45rem;background:var(--pb-panel,var(--pb-control,#f7f7f7));border-bottom:1px solid var(--pb-border,#ccc)}#modal.datasetManager .managerHeader h3{margin:0 0 .35rem}#modal.datasetManager #managerClose{flex:none;font-size:1.35rem;line-height:1.15;padding:.15rem .5rem;margin:0}#modal.datasetManager #closeModal{display:none}
+
+/* FTIR revision 7: two equal-width quick-control groups, followed by three slider panels. */
+.plotarea{container-type:inline-size}
+.plotarea>.ftirQuickControls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.42rem;flex:0 0 auto;min-width:0;align-items:stretch}
+.ftirQuickControls>fieldset{margin:0;min-width:0;padding:.4rem .55rem;box-sizing:border-box}
+.ftirQuickControls>.signalBar{display:flex;flex-wrap:wrap;align-content:start;align-items:center;gap:.22rem .65rem;background:var(--pb-panel);border-color:var(--pb-border)}
+.ftirQuickControls>.signalBar label{min-width:0;gap:.3rem;flex-wrap:wrap;margin:0}
+.ftirQuickControls>.signalBar select{min-width:0;max-width:100%;width:auto}
+.ftirQuickControls>.signalBar small{flex-basis:100%;font-size:.76rem;line-height:1.3}
+.ftirQuickControls>.ftirOptions .checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7.6rem),1fr));gap:.08rem .4rem;align-items:start}
+.ftirQuickControls>.ftirOptions .checks label{margin:0;min-width:0;display:flex;align-items:center;gap:.25rem;font-size:.85rem;line-height:1.3;overflow-wrap:normal}
+.ftirQuickControls>.ftirOptions .checks input{flex:none;margin:0}
+.plotarea>.controls>fieldset:first-child{grid-column:auto}
+.plotarea>.controls{grid-template-columns:repeat(3,minmax(0,1fr));gap:.42rem}
+@container (max-width:780px){.plotarea>.controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:560px){.plotarea>.ftirQuickControls,.plotarea>.controls{grid-template-columns:minmax(0,1fr)}}

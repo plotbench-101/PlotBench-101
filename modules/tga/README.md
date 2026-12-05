@@ -1,0 +1,3 @@
+# TGA Studio preview 1
+
+Based on the supplied tga_plotter.py and PlotBench GUI guidelines v3.0. CSV/TXT parser and synthetic two-step detection checked in JavaScript. Python reference results on four user files were calculated separately; actual browser data import and full numerical parity are not yet verified. Temperature plots use first heating branch, time uses complete trace. DTG is positive for loss. Separate DTG preview shares X range; independent DTG navigation is not yet implemented. Results table below plot; selected interval shading and optional bracket. Origin, popout, batch group exports, per-sample line styles, direct region dragging and settings files deferred. No user measurements committed.

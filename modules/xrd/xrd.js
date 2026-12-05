@@ -83,7 +83,7 @@ canvas.addEventListener('wheel',e=>{
  if(!e.ctrlKey&&!e.altKey){wheelStamp=0;wheelAxisMode='';return}
  e.preventDefault();
  let [x,y]=xy(e);if(!inside(x,y)||drag||!plotCurves.length||!axes)return;
- const zx=e.ctrlKey,zy=e.altKey&&!isRows();
+ const zx=e.ctrlKey,zy=(e.ctrlKey||e.altKey)&&!isRows();
  if(!zx&&!zy){status('Y zoom is unavailable on sample-index axes. Use a line plot or change row height.');return}
  const current=(view||axes).slice();if(isRows()){current[2]=axes[2];current[3]=axes[3]}
  const [a,b]=data(x,y,axes),delta=(e.deltaY||e.deltaX)*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
@@ -351,7 +351,7 @@ function setDisplayGraphSize(){const b=displayGraph.getBoundingClientRect(),w=Ma
 for(const input of [displayW,displayH]){input.addEventListener('change',setDisplayGraphSize);input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();input.blur()}})}
 displayAuto.onclick=()=>{customGraphSize=false;displayGraph.classList.remove('customGraphSize');displayGraph.style.removeProperty('width');displayGraph.style.removeProperty('height');displayAuto.setAttribute('aria-pressed','true');requestAnimationFrame(graphSizeReadout);schedule()};
 new ResizeObserver(graphSizeReadout).observe(displayGraph);graphSizeReadout();
-$('plotHelp').onclick=()=>modal('<h3>Plot navigation</h3><p>Ctrl + wheel: X zoom. Alt + wheel: Y zoom. Ctrl + Alt + wheel: zoom both axes. Middle or right mouse drag: pan. Scroll normally to navigate stacked patterns. Y zoom is disabled in heatmap and aligned-panel modes, where Y represents sample indices. Right-click axis: visibility. Double-click axis: settings. Select an axis element and press Delete to hide it.</p>');
+$('plotHelp').onclick=()=>modal('<h3>Plot navigation</h3><p>Ctrl + wheel: original X/Y zoom. Alt + wheel: Y-only zoom. Middle or right mouse drag: pan. Scroll normally to navigate stacked patterns. Y zoom is disabled in heatmap and aligned-panel modes, where Y represents sample indices. Right-click axis: visibility. Double-click axis: settings. Select an axis element and press Delete to hide it.</p>');
 /* Preserve loaded work unless the user explicitly chooses to leave. */
 let allowLauncherExit=false;
 function hasAnalysis(){return samples.length>0||refs.length>0||results.length>0}

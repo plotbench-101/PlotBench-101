@@ -40,9 +40,10 @@ let wheelStamp=0;
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('auxclick',e=>{if(e.button===1||e.button===2)e.preventDefault()});
 canvas.addEventListener('wheel',e=>{
- let [x,y]=xy(e);if(!inside(x,y)||drag||!plotCurves.length)return;
+ // Plain wheel/two-finger scroll is native scrolling in every display mode.
+ if(!e.ctrlKey){wheelStamp=0;return}
  e.preventDefault();
- if(e.shiftKey&&ck('scrollPlot')){$('plotScroll').scrollTop+=e.deltaY||e.deltaX;return}
+ let [x,y]=xy(e);if(!inside(x,y)||drag||!plotCurves.length)return;
  const current=view||axes,[a,b]=data(x,y,current),delta=(e.deltaY||e.deltaX)*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
  if(!delta)return;
  const f=Math.exp(Math.max(-1.5,Math.min(1.5,delta*.0015)));

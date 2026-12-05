@@ -194,3 +194,12 @@ td button{padding:.24rem}
 .plotarea>.controls{grid-template-columns:repeat(3,minmax(0,1fr));gap:.42rem}
 @container (max-width:780px){.plotarea>.controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (max-width:560px){.plotarea>.ftirQuickControls,.plotarea>.controls{grid-template-columns:minmax(0,1fr)}}
+
+/* FTIR r9: legible quick controls, without changing panel order. */
+.ftirQuickControls>fieldset{padding:.55rem .7rem}
+.ftirQuickControls legend{font-size:1rem}
+.ftirQuickControls>.signalBar label,.ftirQuickControls>.ftirOptions .checks label{font-size:.96rem;line-height:1.45}
+.ftirQuickControls>.signalBar small{font-size:.86rem;line-height:1.4}
+.ftirQuickControls>.signalBar select{font-size:.96rem}
+.ftirQuickControls>.ftirOptions .checks{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.6rem),1fr));gap:.22rem .5rem}
+.ftirQuickControls>.signalBar{gap:.32rem .65rem}

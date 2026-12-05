@@ -131,3 +131,13 @@ td button{padding:.24rem}
 .graph.customGraphSize{flex:0 0 auto;min-width:320px;min-height:260px;max-width:none;align-self:flex-start}
 #plotHelp{border-radius:50%;min-width:1.55rem;padding:.18rem .4rem;font-weight:700}
 @media(max-width:850px){.graphSizeControls{margin-left:0}.uiScaleControl input[type=range]{width:150px}.plotarea{overflow:auto}}
+
+/* Legend settings belong to the legend pane; only entries scroll. */
+#legendPane{flex:0 0 clamp(8rem,26%,19rem);max-width:40%;min-width:0;min-height:0;display:flex;flex-direction:column;border-left:1px solid #ddd;background:#fff;color:#222;align-self:stretch}
+#legendPane[hidden]{display:none}
+#legendPane .legendHeader{flex:none;padding:.48rem .4rem;border-bottom:1px solid #ddd;background:#f8f9fa}
+#legendPane .legendOption{gap:.22rem}
+#legendPane .legendToggle{font-size:.88rem;line-height:1.35;font-weight:600;white-space:normal;margin:0;min-width:0;justify-content:flex-start!important;align-items:flex-start}
+#legendPane .helpDot{flex:none;background:white;color:#444;border:1px solid #aaa;width:1.3rem;height:1.3rem;font-size:.86rem}
+#legendPane .sampleHint{color:#444;font-size:.8rem!important;line-height:1.4!important;margin:.4rem 0 0!important}
+#legendPane #plotLegend{flex:1 1 auto;min-height:0;width:100%;max-width:none;align-self:auto;border:0;padding:.4rem;overflow:auto}

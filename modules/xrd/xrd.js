@@ -345,7 +345,7 @@ $('autoSpacing').addEventListener('change',()=>setLayout(true));$('scrollPlot').
 
 /* Revision 19: display viewport dimensions, independent of exported figure size. */
 const displayGraph=document.querySelector('.graph'),displayW=$('displayGraphWidth'),displayH=$('displayGraphHeight'),displayAuto=$('displayGraphAuto');
-let customGraphSize=false,requestedGraphSize=null;
+let customGraphSize=true,requestedGraphSize=[1300,500];
 const actualGraphSize=$('actualGraphSize');
 function graphSizeReadout(){const b=displayGraph.getBoundingClientRect();const dims=requestedGraphSize||[Math.round(b.width),Math.round(b.height)];if(document.activeElement!==displayW)displayW.value=dims[0];if(document.activeElement!==displayH)displayH.value=dims[1]}
 function fitGraphRatio(){if(!requestedGraphSize)return;const [w,h]=requestedGraphSize,area=document.querySelector('.plotarea'),available=Math.max(320,area.clientWidth);const scale=actualGraphSize.checked?1:available/w;displayGraph.classList.add('customGraphSize');displayGraph.style.width=Math.round(w*scale)+'px';displayGraph.style.height=Math.round(h*scale)+'px';schedule()}
@@ -354,7 +354,7 @@ for(const input of [displayW,displayH]){input.addEventListener('change',setDispl
 actualGraphSize.onchange=()=>{if(requestedGraphSize)fitGraphRatio();else setDisplayGraphSize()};
 displayAuto.onclick=()=>{customGraphSize=false;requestedGraphSize=null;actualGraphSize.checked=false;displayGraph.classList.remove('customGraphSize');displayGraph.style.removeProperty('width');displayGraph.style.removeProperty('height');displayAuto.setAttribute('aria-pressed','true');requestAnimationFrame(graphSizeReadout);schedule()};
 new ResizeObserver(graphSizeReadout).observe(displayGraph);
-let lastAreaWidth=0;new ResizeObserver(()=>{const w=document.querySelector('.plotarea').clientWidth;if(w!==lastAreaWidth){lastAreaWidth=w;if(customGraphSize&&!actualGraphSize.checked)fitGraphRatio()}}).observe(document.querySelector('.plotarea'));graphSizeReadout();
+let lastAreaWidth=0;new ResizeObserver(()=>{const w=document.querySelector('.plotarea').clientWidth;if(w!==lastAreaWidth){lastAreaWidth=w;if(customGraphSize&&!actualGraphSize.checked)fitGraphRatio()}}).observe(document.querySelector('.plotarea'));displayAuto.setAttribute('aria-pressed','false');graphSizeReadout();fitGraphRatio();
 $('plotHelp').onclick=()=>modal('<h3>Plot navigation</h3><p>Ctrl + wheel: original X/Y zoom. Alt + wheel: Y-only zoom. Middle or right mouse drag: pan. Scroll normally to navigate stacked patterns. Y zoom is disabled in heatmap and aligned-panel modes, where Y represents sample indices. Right-click axis: visibility. Double-click axis: settings. Select an axis element and press Delete to hide it.</p>');
 /* Preserve loaded work unless the user explicitly chooses to leave. */
 let allowLauncherExit=false;

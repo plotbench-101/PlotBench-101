@@ -25,6 +25,19 @@ with sync_playwright() as p:
   if mode.is_visible():
    for m in modes:mode.select_option(label=m);page.wait_for_timeout(25)
    mode.select_option(label=modes[0])
+  if i==8:
+   for tab,key in [('Conversion','flow'),('Light periods','light'),('Baseline','base_method'),('Yield','int_mode')]:
+    page.get_by_role('button',name=tab,exact=True).click();assert page.locator(f'[data-gas="{key}"]').is_visible(),tab
+    assert page.locator('[data-gas="flow"]').is_visible()==(tab=='Conversion'),tab
+   assert page.locator('#gasResultRows tr').count()==6
+   for m in ['Rate','Cumulative','Concentration + baseline']:
+    page.locator('.gas-plot-tabs').get_by_role('button',name=m,exact=True).click();assert page.locator('#spMode').input_value()==m
+   page.locator('.gas-range select').select_option('h');page.locator('.gas-range input').first.fill('0.5');page.locator('.gas-range input').first.press('Tab')
+   page.locator('[data-gas-range="lo"]').fill('0');page.locator('[data-gas-range="hi"]').fill('100');page.get_by_role('button',name='Apply range',exact=True).click()
+   page.get_by_role('button',name='Baseline',exact=True).click()
+   if os.environ.get('PLOTBENCH_SCREENSHOT'):page.screenshot(path=os.environ['PLOTBENCH_SCREENSHOT'])
+   page.get_by_role('button',name='Home / auto axes',exact=True).click();assert page.locator('[data-gas-range="lo"]').input_value()==''
+   print('Emerson dedicated tabs, plot buttons, table, time axis, range PASS',flush=True)
   page.locator('#spCSV').click();page.locator('#spPNG').click();page.locator('#spSave').click();page.wait_for_timeout(100)
   cap=page.evaluate('window._captures.filter(x=>x.name).map(x=>[x.name,x.blob?.size??0])');assert cap and all(c[1]>0 for c in cap),cap
   print('MODULE',i,'tabs/modes/import/exports',len(cap),flush=True);page.evaluate('window._captures=[]')

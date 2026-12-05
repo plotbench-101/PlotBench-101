@@ -1,4 +1,8 @@
-# PlotBench v1.8.0 online
+# PlotBench v1.9.0 online
+
+## v1.9.0 Emerson workspace update
+Dedicated conversion, illumination, baseline and yield tabs; direct plot buttons; quantitative results table; time-axis units and tick interval; numeric time range. Desktop screenshot parity is not verified. Other modules are unchanged.
+
 
 ## v1.8.0 repair release
 This build preserves the eleven v1.7 analysis modules and all bundled vendor libraries. Upload the entire extracted archive into the existing repository root. Do not upload the ZIP itself.

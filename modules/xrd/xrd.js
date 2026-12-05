@@ -77,18 +77,25 @@ function inside(x,y){return rect&&x>=rect.l&&x<=rect.r&&y>=rect.t&&y<=rect.b}
 let wheelStamp=0;
 canvas.addEventListener('contextmenu',e=>{let hit=axisHit(e);if(hit)openAxisMenu(e,hit);else e.preventDefault()});
 canvas.addEventListener('auxclick',e=>{if(e.button===1||e.button===2)e.preventDefault()});
+let wheelAxisMode='';
 canvas.addEventListener('wheel',e=>{
- // Plain wheel/two-finger scroll is native scrolling in every display mode.
- if(!e.ctrlKey){wheelStamp=0;return}
+ // Unmodified wheel remains native scrolling, even on tall stacks.
+ if(!e.ctrlKey&&!e.altKey){wheelStamp=0;wheelAxisMode='';return}
  e.preventDefault();
- let [x,y]=xy(e);if(!inside(x,y)||drag||!plotCurves.length)return;
- const current=view||axes,[a,b]=data(x,y,current),delta=(e.deltaY||e.deltaX)*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
+ let [x,y]=xy(e);if(!inside(x,y)||drag||!plotCurves.length||!axes)return;
+ const zx=e.ctrlKey,zy=e.altKey&&!isRows();
+ if(!zx&&!zy){status('Y zoom is unavailable on sample-index axes. Use a line plot or change row height.');return}
+ const current=(view||axes).slice();if(isRows()){current[2]=axes[2];current[3]=axes[3]}
+ const [a,b]=data(x,y,axes),delta=(e.deltaY||e.deltaX)*(e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1);
  if(!delta)return;
  const f=Math.exp(Math.max(-1.5,Math.min(1.5,delta*.0015)));
- const next=[a+(current[0]-a)*f,a+(current[1]-a)*f,b+(current[2]-b)*f,b+(current[3]-b)*f];
- if(isRows()){next[2]=axes[2];next[3]=axes[3]}
+ const next=current.slice();
+ if(zx){next[0]=a+(current[0]-a)*f;next[1]=a+(current[1]-a)*f}
+ if(zy){next[2]=b+(current[2]-b)*f;next[3]=b+(current[3]-b)*f}
  if(!next.every(Number.isFinite)||next[1]-next[0]<1e-10||next[3]-next[2]<1e-12)return;
- const now=performance.now();if(!wheelStamp||now-wheelStamp>220){history.push(view?view.slice():null);future=[]}wheelStamp=now;view=next;schedule();
+ const now=performance.now(),kind=zx?(zy?'xy':'x'):'y';
+ if(!wheelStamp||now-wheelStamp>220||kind!==wheelAxisMode){history.push(view?view.slice():null);future=[]}
+ wheelStamp=now;wheelAxisMode=kind;view=next;schedule();
 },{passive:false});
 canvas.addEventListener('pointerdown',e=>{
  if(drag||![0,1,2].includes(e.button))return;if(e.button===0){let hit=axisHit(e);if(hit){chooseAxis(hit);canvas.focus({preventScroll:true});return}axisSelection=null;closeAxisMenu()}let [x,y]=xy(e);if(!inside(x,y)||!plotCurves.length)return;
@@ -344,7 +351,7 @@ function setDisplayGraphSize(){const b=displayGraph.getBoundingClientRect(),w=Ma
 for(const input of [displayW,displayH]){input.addEventListener('change',setDisplayGraphSize);input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();input.blur()}})}
 displayAuto.onclick=()=>{customGraphSize=false;displayGraph.classList.remove('customGraphSize');displayGraph.style.removeProperty('width');displayGraph.style.removeProperty('height');displayAuto.setAttribute('aria-pressed','true');requestAnimationFrame(graphSizeReadout);schedule()};
 new ResizeObserver(graphSizeReadout).observe(displayGraph);graphSizeReadout();
-$('plotHelp').onclick=()=>modal('<h3>Plot navigation</h3><p>Ctrl + wheel: zoom. Middle or right mouse drag: pan. Scroll normally to navigate stacked patterns. Right-click axis: visibility. Double-click axis: settings. Select an axis element and press Delete to hide it.</p>');
+$('plotHelp').onclick=()=>modal('<h3>Plot navigation</h3><p>Ctrl + wheel: X zoom. Alt + wheel: Y zoom. Ctrl + Alt + wheel: zoom both axes. Middle or right mouse drag: pan. Scroll normally to navigate stacked patterns. Y zoom is disabled in heatmap and aligned-panel modes, where Y represents sample indices. Right-click axis: visibility. Double-click axis: settings. Select an axis element and press Delete to hide it.</p>');
 /* Preserve loaded work unless the user explicitly chooses to leave. */
 let allowLauncherExit=false;
 function hasAnalysis(){return samples.length>0||refs.length>0||results.length>0}

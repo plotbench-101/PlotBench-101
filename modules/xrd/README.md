@@ -1,0 +1,2 @@
+# XRD preview 0.1
+Dedicated desktop-inspired interface. Local file processing, dataset manager, independent navigation, smoothing, baseline, peak detection, manual Scherrer calculation, local CIF matching, PNG and CSV export. Initial preview: not a full desktop port. COD online search, automatic Scherrer fitting, SVG, complete style presets and native Origin export are not implemented. Browser interaction and real-file parity require user verification.

@@ -116,3 +116,18 @@ td button{padding:.24rem}
 @media(max-width:1100px){header>span{display:none}}
 @media(max-width:850px){.workspace{grid-template-columns:1fr}.graph{flex:none;height:450px;min-height:220px}.controls{max-height:none;min-height:0;grid-template-columns:1fr}.plotarea{overflow:visible}.uiScaleControl{margin-left:0}.tabs{position:static}}
 @media(max-height:700px) and (min-width:851px){.controls{max-height:36%}.graph{min-height:200px;flex-basis:200px}}
+
+/* Stable slider track prevents thumb movement caused by interface rescaling. */
+.uiScaleControl input[type=range]{width:clamp(150px,13vw,230px);min-width:120px}
+.uiScaleControl output{min-width:4ch}
+.graphSizeControls{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin-left:auto}
+.graphSizeControls>span{font-size:.87rem;font-weight:600;white-space:nowrap}
+.graphSizeControls label{margin:0;gap:.24rem;font-size:.88rem}
+.graphSizeControls input[type=number]{width:4.7rem;padding:.24rem .3rem}
+.graphSizeControls button{font-size:.87rem;padding:.3rem .5rem}
+.graphSizeControls button[aria-pressed=true]{background:var(--pb-accent);color:var(--pb-accent-ink)}
+.toolbar .launcherLink{font-size:.9rem;white-space:nowrap;text-decoration:none;border:1px solid var(--pb-border);border-radius:6px;padding:.35rem .55rem}
+.toolbar .launcherLink:hover{border-color:var(--pb-accent)}
+.graph.customGraphSize{flex:0 0 auto;min-width:320px;min-height:260px;max-width:none;align-self:flex-start}
+#plotHelp{border-radius:50%;min-width:1.55rem;padding:.18rem .4rem;font-weight:700}
+@media(max-width:850px){.graphSizeControls{margin-left:0}.uiScaleControl input[type=range]{width:150px}.plotarea{overflow:auto}}

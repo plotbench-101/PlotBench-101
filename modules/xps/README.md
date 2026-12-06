@@ -1,3 +1,7 @@
+# XPS r22
+
+Origin page dimensions are explicitly sized in printer dots, with a centered 82% frame (top margin 6%, bottom 12%) and the actual displayed plot frame aspect ratio. Page ratio and layer occupancy are checked in diagnostic report. Connector 1.3 beta required. Fill and legend routines unchanged.
+
 # XPS r21 layout correction
 
 Analysis table remains collapsed when entering Analysis and closes on leaving it. Reference defaults to first available sample on entry; reference lines and sample shift markers are enabled by default, drawn in Analysis only. Workspace tracks explicit for collapsed/expanded rail, graph height tied to canvas, legacy XPS spacer sizes reset once, reset layout button. XPS native export r20 unchanged.

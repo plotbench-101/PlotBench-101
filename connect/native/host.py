@@ -69,7 +69,7 @@ def export_xps(p):
     import contextlib, gc, datetime
     from pathlib import Path
     report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/"last-xps-export-diagnostic.txt"
-    report=["PlotBench Connect 1.2 beta | XPS exporter r20",
+    report=["PlotBench Connect 1.3 beta | XPS exporter r22",
             "Diagnostic contains operation names and counts only; no spectra, sample names or filenames.",
             "UTC "+datetime.datetime.now(datetime.timezone.utc).isoformat(),
             f"Input: {len(p['curves'])} scientific curves, {sum(bool(c.get('fill')) for c in p['curves'])} fill references, {len(p['panels'])} panels."]
@@ -232,7 +232,11 @@ def export_xps(p):
                     for t in traces:
                         if t["kind"]=="components" and base(t["channel"]) not in seen:
                             seen.add(base(t["channel"]));legend.append((t["index"],base(t["channel"])))
-                    width=bounded(panel.get("widthCm"),4,25,9);height=bounded(panel.get("heightCm"),3,30,9)
+                    # Use a single scale for both dimensions, retaining the requested frame aspect.
+                    ratio=bounded(panel.get("aspectRatio"),0.1,10,1)
+                    width=18*min(1,ratio);height=width/ratio
+                    if "aspectRatio" not in panel:
+                        width=bounded(panel.get("widthCm"),4,25,9);height=bounded(panel.get("heightCm"),3,30,9)
                     font=bounded(panel.get("font"),6,36,14);axisfont=bounded(panel.get("axisFont"),6,36,16);legendfont=min(12,font)
                     frac=min(.65,(len(legend)*1.35*legendfont+6)/28.35/height) if legend else 0
                     if frac:yhi=ylo+(yhi-ylo)/(1-frac)
@@ -252,14 +256,21 @@ def export_xps(p):
                         except Exception as e:failed(key+" axis label readback",e)
                         try:gl.set_int(key+".showgrids",int(panel["grid"]))
                         except Exception as e:failed(key+" grid",e)
-                    safe(f"layer.unit=3; layer.left=2.4; layer.top=0.8; layer.width={width:g}; layer.height={height:g};","Graph frame geometry")
-                    # Desktop fits the page BEFORE reconstructing titles and labels.
-                    fitted=False
-                    for cmd in ("pfit2l;","pfit2l margin:=1;"):
-                        try:
-                            op.lt_exec("win -a "+graph_name+"; "+cmd);fitted=True;note("OK Fit Page to Layers");break
-                        except Exception:pass
-                    if not fitted:issues.add("Fit Page to Layers")
+                    # Explicit page dimensions in printer dots, not layer units.
+                    # Equal fractional margins on both dimensions preserve frame aspect.
+                    # Avoid pfit2l, which can retain oversized printer/template dimensions.
+                    page_w=width/.82;page_h=height/.82
+                    graph.activate()
+                    safe("page.kar=0; page.updatetoprinter=0;","Disable automatic page aspect/printer sizing")
+                    safe(f"page.width=round(page.resx*{page_w/2.54:.12g}); page.height=round(page.resy*{page_h/2.54:.12g});","Explicit page dimensions")
+                    safe("layer.unit=1; layer.left=9; layer.top=6; layer.width=82; layer.height=82;","Fit graph frame to page")
+                    safe("page.kar=1;","Lock page aspect ratio")
+                    try:
+                        lt("pbpw=page.width/page.resx; pbph=page.height/page.resy; pblw=layer.width; pblh=layer.height;")
+                        pw,ph,lw,lh=(op.lt_float(k) for k in ("pbpw","pbph","pblw","pblh"))
+                        note(f"READ page inches={pw:.3f} x {ph:.3f}; layer percent={lw:.2f} x {lh:.2f}; requested aspect={width/height:.4f}")
+                        if min(pw,ph,lw,lh)<=0 or abs((pw*lw)/(ph*lh)/(width/height)-1)>.03 or min(lw,lh)<75:issues.add("Page geometry readback mismatch")
+                    except Exception as e:failed("Page geometry readback",e)
                     graph.activate()
                     for key,axis in (("x",ax),("y",ay)):
                         obj="xb" if key=="x" else "yl"
@@ -306,7 +317,7 @@ def export_xps(p):
                             except Exception:pass
                         del obj
                     except Exception as e:failed("Region label",e)
-                    safe("doc -uw;","Final graph refresh")
+                    safe("doc -uw; page.zoomWhole=1;","Final graph refresh and whole-page view")
                     del gl,graph
                     gc.collect()
             finally:op.detach()
@@ -320,7 +331,7 @@ def export_xps(p):
             report_path.parent.mkdir(parents=True,exist_ok=True)
             report_path.write_text("\n".join(report)+"\n",encoding="utf-8")
         except OSError:pass
-    return (f"XPS r20: {counts['curves']} scientific curves + {counts['references']} fill references; "
+    return (f"XPS r22: {counts['curves']} scientific curves + {counts['references']} fill references; "
             f"{counts['fill_verified']}/{counts['fill_expected']} component fills verified; {counts['legends']} compact legends created. "
             f"{len(issues)} diagnostic warnings. Use Save XPS diagnostic report in the companion. "
             "Combined panel geometry and peak annotations remain unsupported.")
@@ -405,7 +416,7 @@ def main():
         msg=read_message()
         if msg.get("type")=="ping":
             ready=importlib.util.find_spec("originpro") is not None
-            respond(ready,"PlotBench Connect 1.2 beta / XPS r20; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
+            respond(ready,"PlotBench Connect 1.3 beta / XPS r22; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
         elif msg.get("type")=="export":
             respond(True,export(validate(msg["payload"])))
         else: raise ValueError("Unsupported request")

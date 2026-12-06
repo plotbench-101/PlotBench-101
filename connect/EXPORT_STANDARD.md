@@ -5,3 +5,5 @@ Validated visual baseline: XPS r26, user-confirmed. Keep raw, processed and disp
 XRD r42 user-confirmed formatting. r43 adds independent native grouping. FTIR r15 reuses the line-spectrum exporter with reversed wavenumber and original/processed/displayed channels. Optional session-only confirmation bypass retains pairing and token checks; unchecked on launch. FTIR reference bands and peak labels pending.
 
 FTIR r15 user confirmed visual output. DRS r16 exports optical and Tauc graphs separately, with existing fitted lines and fit metadata, no new fitting. Portable confirmation checkbox defaults on; initial pairing and request token remain mandatory. No change to native XPS export.
+
+DRS r18 and TGA r10: local batch envelope validated before automation, one host and one Origin connection, no project save. Graph pages and workbooks created separately within the session. TGA full-resolution source/processed data and displayed trace, optional mass-loss analysis worksheet, graph-specific workbooks, session controls. Local connector only for multi-page batches; extension unchanged. Origin runtime validation pending.

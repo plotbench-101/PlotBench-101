@@ -353,7 +353,7 @@ def export_xps(p):
 
 def validate(p):
     if isinstance(p,dict) and p.get('schema')=='plotbench.graph.v1' and p.get('module')=='XPS': return validate_xps(p)
-    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module") not in ("XRD","FTIR","DRS"): raise ValueError("Unsupported graph schema")
+    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module") not in ("XRD","FTIR","DRS","TGA"): raise ValueError("Unsupported graph schema")
     if p.get("layout") not in {"manual","auto","overlay","focus"}: raise ValueError("Unsupported plot layout")
     curves=p["curves"]
     if not isinstance(curves,list) or not 1<=len(curves)<=50: raise ValueError("Expected 1–50 curves")
@@ -406,13 +406,13 @@ def xrd_page_geometry(ratio,font,labels,title,axes):
     page_h=height+band+heading+bottom+.25
     return dict(width=width,height=height,page_w=page_w,page_h=page_h,left=100*(page_w-width)/2/page_w,top=100*(band+heading+.25)/page_h,layer_w=100*width/page_w,layer_h=100*height/page_h,legendfont=legendfont,band=band,font=font)
 
-def export_xrd(p):
+def export_xrd(p, session=None):
     """XPS r26 page/label method adapted to editable diffraction curves."""
     import contextlib, gc, datetime
     from pathlib import Path
-    module=p["module"];revision={"XRD":43,"FTIR":15,"DRS":17}[module]
+    module=p["module"];revision={"XRD":43,"FTIR":15,"DRS":18,"TGA":10}[module]
     report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/f"last-{module.lower()}-export-diagnostic.txt"
-    report=[f"PlotBench Connect 2.0 beta | {module} r{revision}","No sample names or scientific data included.",datetime.datetime.now(datetime.timezone.utc).isoformat()]
+    report=[f"PlotBench Connect 2.1 beta | {module} r{revision}","No sample names or scientific data included.",datetime.datetime.now(datetime.timezone.utc).isoformat()]
     issues=set()
     def failed(what,e):
         issues.add(what);report.append("ERROR "+what+" ["+type(e).__name__+"]")
@@ -420,11 +420,12 @@ def export_xrd(p):
     f=p["figure"];ax=p["axes"];traces=[]
     try:
         with contextlib.redirect_stdout(sys.stderr):
-            import originpro as op
+            if session is None:import originpro as op
+            else:op=session
             try:
                 op.set_show(True)
                 shared_sheet=None; shared_col=0
-                if module=="DRS" and p.get("combinedWorkbook") is True:
+                if module in ("DRS","TGA") and p.get("combinedWorkbook") is True:
                     shared_sheet=op.new_sheet("w",lname=(f["title"] or "DRS")+" (plotted data)")
                     shared_sheet.cols=sum(14 if "fit" in c else 6 for c in p["curves"])
                 for i,c in enumerate(p["curves"],1):
@@ -433,7 +434,7 @@ def export_xrd(p):
                     if shared_sheet is None:w.cols=14 if module=="DRS" and "fit" in c else 6
                     for j,k in enumerate(("raw","processed","display")):
                         xy=c[k]
-                        w.from_list(col+j*2,[v[0] for v in xy],lname=(("Raw wavelength (nm)","Processed "+ax["x"]["title"],"Displayed "+ax["x"]["title"]) if module=="DRS" else ("Raw wavenumber","Processed wavenumber","Displayed wavenumber") if module=="FTIR" else ("Raw 2theta","Processed 2theta","Displayed X"))[j],axis="X")
+                        w.from_list(col+j*2,[v[0] for v in xy],lname=(("Raw wavelength (nm)","Processed "+ax["x"]["title"],"Displayed "+ax["x"]["title"]) if module=="DRS" else ("Raw wavenumber","Processed wavenumber","Displayed wavenumber") if module=="FTIR" else ("Raw "+ax["x"]["title"],"Processed "+ax["x"]["title"],"Displayed "+ax["x"]["title"]) if module=="TGA" else ("Raw 2theta","Processed 2theta","Displayed X"))[j],axis="X")
                         w.from_list(col+j*2+1,[v[1] for v in xy],lname=(c["name"]+" raw",c["name"]+" processed",c["label"])[j],axis="Y")
                     if module=="DRS" and c.get("role")=="fit":
                         w.from_list(col,[v[0] for v in c["display"]],lname="Fit photon energy (eV)",axis="X")
@@ -446,7 +447,7 @@ def export_xrd(p):
                     del w
                 if shared_sheet is not None:del shared_sheet
                 gc.collect()
-                if module=="DRS" and p.get("dataOnly") is True:
+                if module in ("DRS","TGA") and p.get("dataOnly") is True:
                     return f"DRS r17: processed spectra workbook created ({len(traces)} samples)."
                 graph=op.new_graph(template="line",lname=f["title"].strip() or module+" - PlotBench")
                 gl=graph[0];graph.activate()
@@ -479,9 +480,9 @@ def export_xrd(p):
                 if module=="DRS" and p.get("graphKind")=="tauc":
                     for k,(_,c) in enumerate(traces,1):
                         if c.get("role")=="fit":safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -d 1;}","Dashed fit "+str(k))
-                if not f["legend"] or (module=="DRS" and p.get("legendPosition")=="hidden"):entries=[]
+                if not f["legend"] or (module in ("DRS","TGA") and p.get("legendPosition")=="hidden"):entries=[]
                 geom=xrd_page_geometry(f.get("aspectRatio",f["displayRatio"]),f["font"],[s for _,s in entries],f["title"],ax)
-                right_legend=module=="DRS" and p.get("legendPosition")=="right" and bool(entries)
+                right_legend=module in ("DRS","TGA") and p.get("legendPosition")=="right" and bool(entries)
                 if right_legend:
                     side=max(.9,(geom["font"]*3+12)/28.35)
                     legend_width=(max(len(s) for _,s in entries)*.7*geom["legendfont"]+55)/28.35
@@ -533,7 +534,8 @@ def export_xrd(p):
                     if len(gl.plot_list())!=len(traces):issues.add("Plot count mismatch")
                 except Exception as e:failed("Geometry readback",e)
                 safe("doc -uw; page.zoomWhole=1;","Refresh graph")
-            finally:op.detach()
+            finally:
+                if session is None:op.detach()
     except Exception as e:
         failed("Export aborted",e);raise
     finally:
@@ -544,7 +546,60 @@ def export_xrd(p):
         except OSError:pass
     return f"{module} r{revision}: {len(traces)} editable curves and worksheets; {len(issues)} diagnostic warnings. Peak and reference annotations not exported."
 
+def validate_batch(p):
+    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module") not in ("DRS","TGA"):
+        raise ValueError("Invalid batch")
+    graphs=p.get("graphs")
+    if not isinstance(graphs,list) or not 1<=len(graphs)<=4:raise ValueError("Expected 1–4 graph packages")
+    total=0
+    for g in graphs:
+        if not isinstance(g,dict) or g.get("module")!=p["module"] or "graphs" in g:raise ValueError("Invalid graph member")
+        validate(g)
+        total+=sum(len(c[k]) for c in g["curves"] for k in ("raw","processed","display"))
+    if total>MAX_POINTS:raise ValueError("Batch exceeds two million point pairs")
+    rows=p.get("analysisRows",[])
+    if not isinstance(rows,list) or len(rows)>10000:raise ValueError("Invalid analysis rows")
+    if rows and p["module"]!="TGA":raise ValueError("Unexpected analysis rows")
+    for row in rows:
+        if not isinstance(row,list) or len(row)!=10:raise ValueError("Invalid analysis row")
+        for v in row[:3]:label(v)
+        for v in row[3:9]:
+            if v is not None:number(v)
+        if not isinstance(row[9],bool):raise ValueError("Invalid boundary flag")
+    return p
+
+def export_batch(p):
+    import contextlib
+    from pathlib import Path
+    with contextlib.redirect_stdout(sys.stderr):
+        import originpro as op
+        done=0; messages=[]; reports=[]
+        try:
+            op.set_show(True)
+            for g in p["graphs"]:
+                messages.append(export_xrd(g,session=op));done+=1
+                try:
+                    path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/f"last-{p['module'].lower()}-export-diagnostic.txt"
+                    reports.append(path.read_text(encoding="utf-8"))
+                except OSError:pass
+            rows=p.get("analysisRows",[])
+            if rows:
+                w=op.new_sheet("w",lname="TGA analysis results")
+                headers=("Sample","Event","Axis","Start","End","Peak","Loss (% initial)","Loss (mg)","Residue (%)","Edge limited")
+                w.cols=len(headers)
+                for i,header in enumerate(headers):
+                    w.from_list(i,["" if r[i] is None else str(r[i]) if i==9 else r[i] for r in rows],lname=header)
+                del w
+            if reports:
+                try:path.write_text("\n--- Next graph ---\n".join(reports),encoding="utf-8")
+                except OSError:pass
+        except Exception as e:
+            raise RuntimeError(f"Completed {done} of {len(p['graphs'])} export items in Origin; {e}") from e
+        finally:op.detach()
+    return f"{p['module']}: completed {done} export items in one Origin session. "+("Analysis worksheet created. " if p.get("analysisRows") else "")+"Save the project in Origin when ready. "+" ".join(messages)
+
 def export(p):
+    if "graphs" in p:return export_batch(validate_batch(p))
     if p.get("module")=="XPS":return export_xps(p)
     return export_xrd(p)
 
@@ -557,9 +612,10 @@ def main():
         msg=read_message()
         if msg.get("type")=="ping":
             ready=importlib.util.find_spec("originpro") is not None
-            respond(ready,"PlotBench Connect 2.0 beta / XPS r26 / XRD r43 / FTIR r15 / DRS r17; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
+            respond(ready,"PlotBench Connect 2.1 beta / XPS r26 / XRD r43 / FTIR r15 / DRS r18 / TGA r10; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
         elif msg.get("type")=="export":
-            respond(True,export(validate(msg["payload"])))
+            payload=msg["payload"]
+            respond(True,export(validate_batch(payload) if isinstance(payload,dict) and "graphs" in payload else validate(payload)))
         else: raise ValueError("Unsupported request")
     except Exception as e:
         respond(False,"Export failed: "+str(e)+"; check Origin for any partially created worksheets or graphs.")

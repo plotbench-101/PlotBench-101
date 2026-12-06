@@ -10,7 +10,7 @@
   async function connect(requiredRevision=0,module='XPS'){
     const s=await request('/status');
     if(s.service!=='PlotBench Connect')throw Error('Unexpected local service.');
-    if(requiredRevision&&Number(({XRD:s.xrdExportRevision,XPS:s.xpsExportRevision,FTIR:s.ftirExportRevision,DRS:s.drsExportRevision}[module])||0)<requiredRevision)throw Error('Old connector detected. Download the updated PlotBench Connect application.');
+    if(requiredRevision&&Number(({XRD:s.xrdExportRevision,XPS:s.xpsExportRevision,FTIR:s.ftirExportRevision,DRS:s.drsExportRevision,TGA:s.tgaExportRevision}[module])||0)<requiredRevision)throw Error('Old connector detected. Download the updated PlotBench Connect application.');
     if(!token){const p=await request('/pair',{method:'POST',headers:{'Content-Type':'application/json','X-PlotBench-Request':'1'},body:'{}'},120000);token=p.token;}
     return true;
   }

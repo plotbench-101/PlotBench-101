@@ -24,7 +24,9 @@ jobs:
           node --check connect/extension/worker.js
           node --check modules/xrd/xrd-project-r43.js
           node --check modules/ftir/ftir-project-r15.js
-          node --check modules/drs/drs-project-r17.js
+          node --check modules/drs/drs-project-r18.js
+          node --check modules/tga/tga-project-r10.js
+          python connect/native/test_batch.py
           python connect/native/test_drs.py
           node --check modules/xps/xps-project-r26.js
           node --check connect/local-export.js

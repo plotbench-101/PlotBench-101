@@ -1,0 +1,1 @@
+.tgaExportPanel{display:grid;gap:.45rem}.tgaExportPanel button{width:100%;white-space:normal;min-height:2rem}.tgaExportPanel .tgaExportCheck{display:flex;align-items:center;justify-content:flex-start;gap:.45rem}.tgaExportPanel input[type=number]{max-width:5rem}#tgaOriginSend{background:var(--pb-accent,#557ebd);color:white;font-weight:600}

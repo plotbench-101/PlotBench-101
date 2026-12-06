@@ -69,7 +69,7 @@ def export_xps(p):
     import contextlib, gc, datetime
     from pathlib import Path
     report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/"last-xps-export-diagnostic.txt"
-    report=["PlotBench Connect 1.3 beta | XPS exporter r22",
+    report=["PlotBench Connect 1.4 beta | XPS exporter r24",
             "Diagnostic contains operation names and counts only; no spectra, sample names or filenames.",
             "UTC "+datetime.datetime.now(datetime.timezone.utc).isoformat(),
             f"Input: {len(p['curves'])} scientific curves, {sum(bool(c.get('fill')) for c in p['curves'])} fill references, {len(p['panels'])} panels."]
@@ -218,28 +218,23 @@ def export_xps(p):
                     if not ok:issues.add("Fill readback mismatch")
                     ax,ay=panel["axes"]["x"],panel["axes"]["y"]
                     xlo,xhi=ax["min"],ax["max"];ylo,yhi=ay["min"],ay["max"]
+                    # One representative per sample, regardless of component count or color scheme.
                     legend=[]
-                    main=[t for t in traces if t["kind"] in ("raw","envelope","background")]
-                    if panel.get("shared") or len(groups)==1:
-                        for kind,title in (("raw","Experimental"),("envelope","Total fit"),("background","Background")):
-                            t=next((t for t in main if t["kind"]==kind),None)
-                            if t:legend.append((t["index"],title))
-                    else:
-                        for gi in sorted(range(1,len(groups)+1),key=lambda i:-max(t.get("offset",0) for t in traces if t["group"]==i)):
-                            t=next((t for t in main if t["group"]==gi and t["kind"]=="raw"),None) or next((t for t in main if t["group"]==gi and t["kind"]=="envelope"),None)
-                            if t:legend.append((t["index"],t["sample"]))
                     seen=set()
-                    for t in traces:
-                        if t["kind"]=="components" and base(t["channel"]) not in seen:
-                            seen.add(base(t["channel"]));legend.append((t["index"],base(t["channel"])))
+                    for gi in sorted(range(1,len(groups)+1),key=lambda i:-max(t.get("offset",0) for t in traces if t["group"]==i)):
+                        candidates=[t for t in traces if t["group"]==gi and t["kind"]!="companion"]
+                        t=next((t for t in candidates if t["kind"]=="envelope"),None) or next((t for t in candidates if t["kind"]=="raw"),None) or next(iter(candidates),None)
+                        if t and t["sample"] not in seen:
+                            seen.add(t["sample"]);legend.append((t["index"],t["sample"]))
                     # Use a single scale for both dimensions, retaining the requested frame aspect.
                     ratio=bounded(panel.get("aspectRatio"),0.1,10,1)
                     width=18*min(1,ratio);height=width/ratio
                     if "aspectRatio" not in panel:
                         width=bounded(panel.get("widthCm"),4,25,9);height=bounded(panel.get("heightCm"),3,30,9)
                     font=bounded(panel.get("font"),6,36,14);axisfont=bounded(panel.get("axisFont"),6,36,16);legendfont=min(12,font)
-                    frac=min(.65,(len(legend)*1.35*legendfont+6)/28.35/height) if legend else 0
-                    if frac:yhi=ylo+(yhi-ylo)/(1-frac)
+                    # Legend gets its own page band; never expand the scientific Y range.
+                    legendfont=min(10,font)
+                    legend_band=(len(legend)*1.65*legendfont+18)/28.35 if legend else 0
                     if not safe(f"layer.x.from={xlo:.12g}; layer.x.to={xhi:.12g}; layer.x.reverse={int(panel['reverse'])};","Binding energy direction"):
                         safe(f"layer.x.from={xhi if panel['reverse'] else xlo:.12g}; layer.x.to={xlo if panel['reverse'] else xhi:.12g};","Binding energy fallback")
                     safe(f"layer.y.from={ylo:.12g}; layer.y.to={yhi:.12g};","Intensity range")
@@ -259,17 +254,18 @@ def export_xps(p):
                     # Explicit page dimensions in printer dots, not layer units.
                     # Equal fractional margins on both dimensions preserve frame aspect.
                     # Avoid pfit2l, which can retain oversized printer/template dimensions.
-                    page_w=width/.82;page_h=height/.82
+                    page_w=max(width/.82,(max((len(s) for _,s in legend),default=0)*.7*legendfont+55)/28.35/.82);page_h=height/.82+legend_band
+                    left=100*(page_w-width)/2/page_w; top=100*(legend_band+height*.06/.82)/page_h; layer_w=100*width/page_w; layer_h=100*height/page_h
                     graph.activate()
                     safe("page.kar=0; page.updatetoprinter=0;","Disable automatic page aspect/printer sizing")
                     safe(f"page.width=round(page.resx*{page_w/2.54:.12g}); page.height=round(page.resy*{page_h/2.54:.12g});","Explicit page dimensions")
-                    safe("layer.unit=1; layer.left=9; layer.top=6; layer.width=82; layer.height=82;","Fit graph frame to page")
+                    safe(f"layer.unit=1; layer.left={left:.8g}; layer.top={top:.8g}; layer.width={layer_w:.8g}; layer.height={layer_h:.8g};","Fit graph frame below legend band")
                     safe("page.kar=1;","Lock page aspect ratio")
                     try:
                         lt("pbpw=page.width/page.resx; pbph=page.height/page.resy; pblw=layer.width; pblh=layer.height;")
                         pw,ph,lw,lh=(op.lt_float(k) for k in ("pbpw","pbph","pblw","pblh"))
                         note(f"READ page inches={pw:.3f} x {ph:.3f}; layer percent={lw:.2f} x {lh:.2f}; requested aspect={width/height:.4f}")
-                        if min(pw,ph,lw,lh)<=0 or abs((pw*lw)/(ph*lh)/(width/height)-1)>.03 or min(lw,lh)<75:issues.add("Page geometry readback mismatch")
+                        if min(pw,ph,lw,lh)<=0 or abs((pw*lw)/(ph*lh)/(width/height)-1)>.03 or abs(lw-layer_w)>3 or abs(lh-layer_h)>3:issues.add("Page geometry readback mismatch")
                     except Exception as e:failed("Page geometry readback",e)
                     graph.activate()
                     for key,axis in (("x",ax),("y",ay)):
@@ -280,34 +276,31 @@ def export_xps(p):
                                 safe(f"{obj}.fsize={axisfont:g};","Axis title size "+key)
                             else:safe("label -r "+obj+";","Remove axis title "+key)
                         except Exception as e:failed("Axis title "+key,e)
+                    safe("page.legendupdatemode=2; page.legendshowhide=0;","Disable automatic legend changes")
                     safe("label -r legend;","Remove automatic legend")
                     if legend:
                         lines=[r"\l("+str(i)+") "+clean(text) for i,text in legend]
-                        wf=min(.85,(max(len(s) for _,s in legend)*.55*legendfont+28)/28.35/width)
-                        xpos=xhi-(.985-wf)*(xhi-xlo) if panel["reverse"] else xlo+(.985-wf)*(xhi-xlo)
+                        # label -p uses percentages of the layer frame; negative Y is
+                        # the dedicated page band above the frame, never over the data.
+                        ypos=-100*(legend_band-.15)/height
                         made=False
                         try:
-                            obj=gl.add_label("\n".join(lines),xpos,yhi-.01*(yhi-ylo))
-                            if obj is not None:
-                                made=True
-                                for prop,value,setter in (("fsize",legendfont,obj.set_float),("attach",2,obj.set_int),("showframe",0,obj.set_int)):
-                                    try:setter(prop,value)
-                                    except Exception as e:failed("Legend "+prop,e)
-                                try:obj.name="XPSKey"
-                                except Exception as e:failed("Legend object name",e)
-                                del obj
-                        except Exception as e:failed("Static legend creation",e)
+                            lt(f"label -p 2 {ypos:.8g} -n XPSKey placeholder;")
+                            obj=gl.label("XPSKey")
+                            if obj is None:raise RuntimeError("Missing static key")
+                            obj.text="\n".join(lines)
+                            obj.set_float("fsize",legendfont)
+                            try:obj.set_int("showframe",0)
+                            except Exception:pass
+                            made=True
+                            del obj
+                        except Exception as e:failed("Static sample legend creation",e)
                         if not made:
-                            # Restore desktop classic legend fallback; only generated plot
-                            # indices and sanitized labels enter the LabTalk string.
-                            try:
-                                lt("legend -r;")
-                                lt('legend.text$="'+"%(CRLF)".join(lines)+'";')
-                                lt(f"legend.fsize={legendfont:g}; legend.showframe=0;")
-                                made=True;note("OK Classic compact legend fallback")
-                            except Exception as e:failed("Classic legend fallback",e)
+                            # No auto-generated legend fallback: keep the graph clean and
+                            # report the failure rather than risk covering scientific curves.
+                            safe("label -r XPSKey; label -r legend;","Remove incomplete legend")
                         if made:counts["legends"]+=1
-                        note(f"Panel {pn}: compact legend entries={len(legend)}, creation={'reported OK' if made else 'failed'}.")
+                        note(f"Panel {pn}: static sample-only legend entries={len(legend)}, creation={'reported OK' if made else 'failed'}.")
                     try:
                         obj=gl.add_label(clean(panel.get("region",panel["title"])),xhi-.025*(xhi-xlo) if panel["reverse"] else xlo+.025*(xhi-xlo),yhi-.025*(yhi-ylo))
                         if obj is not None:
@@ -331,7 +324,7 @@ def export_xps(p):
             report_path.parent.mkdir(parents=True,exist_ok=True)
             report_path.write_text("\n".join(report)+"\n",encoding="utf-8")
         except OSError:pass
-    return (f"XPS r22: {counts['curves']} scientific curves + {counts['references']} fill references; "
+    return (f"XPS r24: {counts['curves']} scientific curves + {counts['references']} fill references; "
             f"{counts['fill_verified']}/{counts['fill_expected']} component fills verified; {counts['legends']} compact legends created. "
             f"{len(issues)} diagnostic warnings. Use Save XPS diagnostic report in the companion. "
             "Combined panel geometry and peak annotations remain unsupported.")
@@ -416,7 +409,7 @@ def main():
         msg=read_message()
         if msg.get("type")=="ping":
             ready=importlib.util.find_spec("originpro") is not None
-            respond(ready,"PlotBench Connect 1.3 beta / XPS r22; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
+            respond(ready,"PlotBench Connect 1.4 beta / XPS r24; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
         elif msg.get("type")=="export":
             respond(True,export(validate(msg["payload"])))
         else: raise ValueError("Unsupported request")

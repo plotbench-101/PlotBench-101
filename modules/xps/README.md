@@ -1,3 +1,7 @@
+# XPS r24
+
+Sample-only static legend, one representative curve per unique sample. Origin automatic legend updates disabled. Dedicated page band above plot prevents overlap without expanding Y range; frame aspect preserved. Connector 1.4 beta required. Native Origin visual verification pending.
+
 # XPS r23
 
 Compact responsive curve styling groups with nearby numerical inputs and opacity percentage. All existing control IDs and values retained; native exporter r22 unchanged.

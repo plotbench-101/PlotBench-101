@@ -6,7 +6,7 @@ on:
       - 'connect/**'
       - '.github/workflows/connect-windows.yml'
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -25,9 +25,27 @@ jobs:
           python connect/setup/check_build.py
       - name: Build graphical setup
         run: python -m PyInstaller --noconfirm --clean --onefile --windowed --icon connect/setup/plotbench.ico --add-data "dist/plotbench-host.exe;." --add-data "connect/setup/plotbench.ico;." --name PlotBench_Connect_Setup connect/setup/setup.py
+      - name: Build extension-free companion
+        run: |
+          python -m py_compile connect/setup/local_connector.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --icon connect/setup/plotbench.ico --add-data "dist/plotbench-host.exe;." --add-data "connect/setup/plotbench.ico;." --name PlotBench_Connect connect/setup/local_connector.py
+      - name: Publish beta companion
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view connect-local-beta
+          if ($LASTEXITCODE -ne 0) {
+            gh release create connect-local-beta --target "${{ github.sha }}" --title "PlotBench Connect local beta" --notes "Unsigned Windows beta. Run the companion while exporting. Origin integration requires local testing." --prerelease
+            if ($LASTEXITCODE -ne 0) { throw "Release creation failed." }
+          }
+          gh release upload connect-local-beta dist/PlotBench_Connect.exe --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Upload failed." }
       - name: Upload beta setup
         uses: actions/upload-artifact@v4
         with:
           name: PlotBench_Connect_Windows_Beta
-          path: dist/PlotBench_Connect_Setup.exe
+          path: |
+            dist/PlotBench_Connect_Setup.exe
+            dist/PlotBench_Connect.exe
           if-no-files-found: error

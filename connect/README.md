@@ -1,3 +1,9 @@
+# Extension-free Windows beta
+
+Download [PlotBench Connect](https://github.com/plotbench-101/PlotBench-101/releases/download/connect-local-beta/PlotBench_Connect.exe) after the release build succeeds. Open the portable companion, then use XRD Studio > Export to Origin > Check connection. Approve browser local network permission and the pairing dialog in the companion. Each export requires local confirmation. Close the companion when finished; it does not install a service or autostart. The executable is unsigned during beta. No extension, Python, PowerShell, account or manual ID is required. Origin license and end-to-end browser compatibility still need Windows testing. The browser-extension fallback is retained, including COD search.
+
+Security: IPv4 loopback only, exact Host and Origin checks, explicit custom request header, per-process random token, bounded body size, native schema validation, no arbitrary commands, no data logging, local confirmation for pairing and every export. Other pages hosted on the same GitHub Pages origin are not distinguished by CORS; local confirmation remains mandatory. Browser local access policies may block the connection.
+
 # PlotBench Connect — Windows beta
 
 ## Graphical setup (preferred)

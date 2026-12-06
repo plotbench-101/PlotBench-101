@@ -1,0 +1,3 @@
+# Magnetic Susceptibility Studio r1
+
+MPMS3 import, per-sample corrections, CGS/SI conversion, Curie–Weiss and modified Curie–Weiss fitting, panel/inset layouts, axis zoom and ticks, CSV/PNG and local projects. Synthetic parser and fitting assertions passed. Modified fitting uses a bounded one-dimensional search with linear regression for C and chi0; uncertainty estimates for modified fits are not available. Display smoothing uses truncated windows at edges rather than SciPy reflected edges. Detached figure is a static PNG. Origin/PPTX integration, draggable inset, worker processing, real-file numerical parity and browser regression tests are pending. No user datasets committed.

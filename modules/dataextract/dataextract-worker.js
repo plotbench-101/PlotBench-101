@@ -1,0 +1,1 @@
+importScripts('dataextract-auto.js');onmessage=e=>{try{const {kind,image,region,options}=e.data;postMessage({result:kind==='frame'?PBExtract.detectFrame(image):PBExtract.trace(image,region,options)});}catch(e){postMessage({error:e.message});}};

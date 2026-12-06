@@ -376,52 +376,131 @@ def validate(p):
         for k in ("numbers","marks","showTitle","line"):
             if not isinstance(a[k],bool): raise ValueError("Invalid visibility")
     f=p["figure"];label(f["title"])
+    if "aspectRatio" in f and not .1<=number(f["aspectRatio"])<=10:raise ValueError("Invalid frame aspect")
     for k in ("width","height","displayRatio","font","lineWidth"):
         if not 0<number(f[k])<=10000: raise ValueError("Invalid figure setting")
     for k in ("legend","grid"):
         if not isinstance(f[k],bool): raise ValueError("Invalid figure setting")
     return p
-def export(p):
-    if p.get('module')=='XPS': return export_xps(p)
-    # Reserve stdout for framed native messaging, including during third-party imports.
-    import contextlib
-    warnings=["Axis visibility, exact page geometry and title styling are not yet mapped in v0.1."]
-    with contextlib.redirect_stdout(sys.stderr):
-        import originpro as op
-        try:
-            op.set_show(True)
-            graph=op.new_graph(template="line",lname=p["figure"]["title"].strip() or "XRD - PlotBench")
-            gl=graph[0]
-            for i,c in enumerate(p["curves"],1):
-                w=op.new_sheet("w",lname=c["name"].strip() or "XRD sample "+str(i))
-                w.cols=6
-                for j,k in enumerate(("raw","processed","display")):
-                    xy=c[k]
-                    w.from_list(j*2,[v[0] for v in xy],lname=("Raw 2theta","Processed 2theta","Displayed X")[j],axis="X")
-                    w.from_list(j*2+1,[v[1] for v in xy],lname=(c["name"]+" raw",c["name"]+" processed",c["label"])[j],axis="Y")
-                plot=gl.add_plot(w,colx=4,coly=5,type="line")
-                plot.color=c["color"]
-                try: plot.set_float("width",p["figure"]["lineWidth"])
-                except Exception: warnings.append("Line width may differ.")
-            gl.rescale()
-            for key,method in (("x",gl.set_xlim),("y",gl.set_ylim)):
-                a=p["axes"][key]
-                method(a["min"],a["max"],a["step"] or None)
-                gl.axis(key).title=a["title"] if a["showTitle"] else ""
-                try: gl.set_int(key+".showgrids",int(p["figure"]["grid"]))
-                except Exception: pass
+def xrd_page_geometry(ratio,font,labels,title,axes):
+    """Frame ratio is independent of page margins; all dimensions in cm."""
+    ratio=max(.1,min(10,number(ratio)))
+    font=max(6,min(36,number(font)))
+    width=18*min(1,ratio);height=width/ratio
+    legendfont=min(10,font)
+    band=(len(labels)*1.35*legendfont+10)/28.35 if labels else 0
+    heading=(font*1.6+5)/28.35 if title else 0
+    bottom=max(.85,(font*1.5+(font*2.1 if axes["x"]["showTitle"] else 0)+14)/28.35)
+    side=max(.9,(font*3+12)/28.35)
+    page_w=max(width+2*side,(max((len(s) for s in labels),default=0)*.7*legendfont+55)/28.35+2*side)
+    page_h=height+band+heading+bottom+.25
+    return dict(width=width,height=height,page_w=page_w,page_h=page_h,left=100*(page_w-width)/2/page_w,top=100*(band+heading+.25)/page_h,layer_w=100*width/page_w,layer_h=100*height/page_h,legendfont=legendfont,band=band,font=font)
+
+def export_xrd(p):
+    """XPS r26 page/label method adapted to editable diffraction curves."""
+    import contextlib, gc, datetime
+    from pathlib import Path
+    report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/"last-xrd-export-diagnostic.txt"
+    report=["PlotBench Connect 1.7 beta | XRD r42","No sample names or scientific data included.",datetime.datetime.now(datetime.timezone.utc).isoformat()]
+    issues=set()
+    def failed(what,e):
+        issues.add(what);report.append("ERROR "+what+" ["+type(e).__name__+"]")
+    def clean(s):return str(s).replace("\\","/").replace('"',"'").replace("%","％").replace("$","＄")
+    f=p["figure"];ax=p["axes"];traces=[]
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            import originpro as op
             try:
-                legend=gl.label("Legend")
-                if p["figure"]["legend"]:
-                    # Use worksheet long-name substitution; avoid inserting user text as LabTalk.
-                    legend.text="\n".join(r"\l("+str(i)+") "+r"%( "+str(i)+",@L)".replace("%( ","%(") for i in range(1,len(p["curves"])+1))
-                    legend.set_int("fsize",int(p["figure"]["font"]))
-                else: legend.remove()
-            except Exception: warnings.append("Legend formatting may differ.")
-            graph.activate()
-        finally:
-            op.detach()
-    return "Origin graph and worksheets created. Connector detached. "+" ".join(dict.fromkeys(warnings))
+                op.set_show(True)
+                for i,c in enumerate(p["curves"],1):
+                    w=op.new_sheet("w",lname=c["name"].strip() or "XRD sample "+str(i))
+                    w.cols=6
+                    for j,k in enumerate(("raw","processed","display")):
+                        xy=c[k]
+                        w.from_list(j*2,[v[0] for v in xy],lname=("Raw 2theta","Processed 2theta","Displayed X")[j],axis="X")
+                        w.from_list(j*2+1,[v[1] for v in xy],lname=(c["name"]+" raw",c["name"]+" processed",c["label"])[j],axis="Y")
+                    traces.append((w.lt_range(False)+"!(5,6)",c))
+                    del w
+                gc.collect()
+                graph=op.new_graph(template="line",lname=f["title"].strip() or "XRD - PlotBench")
+                gl=graph[0];graph.activate()
+                gn=graph.name
+                if not re.fullmatch(r"[A-Za-z0-9_]+",gn):raise ValueError("Unexpected graph identifier")
+                def lt(cmd):
+                    if gl.lt_exec(cmd) is False:raise RuntimeError("Command rejected")
+                def safe(cmd,what):
+                    try:lt(cmd);report.append("OK "+what);return True
+                    except Exception as e:failed(what,e);return False
+                entries=[]
+                for i,(rng,c) in enumerate(traces,1):
+                    plot=gl.add_plot(rng,type="l")
+                    if plot is None:raise RuntimeError("Cannot create diffraction curve")
+                    try:k=plot.index()+1
+                    except Exception:k=i
+                    r,g,b=(int(c["color"][n:n+2],16) for n in (1,3,5))
+                    safe(f"layer.plot{k}.color=color({r},{g},{b});","Curve color "+str(i))
+                    safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -w "+str(round(500*max(.1,min(20,f["lineWidth"]))))+"; set rr -pf 0;}","Curve width "+str(i))
+                    entries.append((k,c["label"]))
+                    del plot
+                if not f["legend"]:entries=[]
+                geom=xrd_page_geometry(f.get("aspectRatio",f["displayRatio"]),f["font"],[s for _,s in entries],f["title"],ax)
+                for key,method in (("x",gl.set_xlim),("y",gl.set_ylim)):
+                    a=ax[key]
+                    method(a["min"],a["max"],a["step"] or None)
+                    for prop,v in (("showAxes",3 if a["line"] else 0),("showLabels",int(a["numbers"])),("ticks",5 if a["marks"] else 0),("label.pt",geom["font"]),("thickness",2)):
+                        safe(f"layer.{key}.{prop}={v:g};",key+" "+prop)
+                    try:gl.set_int(key+".showgrids",int(f["grid"]))
+                    except Exception as e:failed(key+" grid",e)
+                safe("page.kar=0; page.updatetoprinter=0;","Disable printer sizing")
+                safe(f"page.width=round(page.resx*{geom['page_w']/2.54:.12g}); page.height=round(page.resy*{geom['page_h']/2.54:.12g});","Page dimensions")
+                safe(f"layer.unit=1; layer.left={geom['left']:.8g}; layer.top={geom['top']:.8g}; layer.width={geom['layer_w']:.8g}; layer.height={geom['layer_h']:.8g};","Frame dimensions")
+                safe("page.kar=1;","Lock page aspect")
+                for key,obj in (("x","xb"),("y","yl")):
+                    try:
+                        gl.axis(key).title=ax[key]["title"] if ax[key]["showTitle"] else ""
+                        safe(f"{obj}.fsize={geom['font']:g};","Axis title "+key)
+                    except Exception as e:failed("Axis title "+key,e)
+                safe("page.legendupdatemode=2; page.legendshowhide=0;","Disable automatic legend updates")
+                safe("label -r legend;","Remove automatic legend")
+                def static_label(txt,y,font,name):
+                    obj=gl.add_label(txt)
+                    if obj is None:raise RuntimeError("Missing label")
+                    obj.set_float("fsize",font);obj.set_int("attach",0);obj.set_int("showframe",0)
+                    obj.set_float("left",geom["left"]/100*op.lt_float("page.width"))
+                    obj.set_float("top",y/geom["page_h"]*op.lt_float("page.height"))
+                    try:obj.name=name
+                    except Exception:pass
+                    if not obj.text:raise RuntimeError("Empty label")
+                if entries:
+                    try:static_label("\n".join(r"\l("+str(i)+") "+clean(s) for i,s in entries),.15,geom["legendfont"],"XRDKey")
+                    except Exception as e:failed("Static legend",e)
+                if f["title"]:
+                    try:static_label(clean(f["title"]),geom["band"]+.15,geom["font"],"XRDTitle")
+                    except Exception as e:failed("Graph title",e)
+                try:
+                    lt("pbpw=page.width/page.resx; pbph=page.height/page.resy; pblw=layer.width; pblh=layer.height;")
+                    pw,ph,lw,lh=(op.lt_float(k) for k in ("pbpw","pbph","pblw","pblh"))
+                    ratio=pw*lw/(ph*lh)
+                    report.append(f"READ frame aspect={ratio:.5f}; expected={geom['width']/geom['height']:.5f}; plots={len(gl.plot_list())}; legend entries={len(entries)}")
+                    if abs(ratio/(geom["width"]/geom["height"])-1)>.03:issues.add("Frame aspect mismatch")
+                    if len(gl.plot_list())!=len(traces):issues.add("Plot count mismatch")
+                except Exception as e:failed("Geometry readback",e)
+                safe("doc -uw; page.zoomWhole=1;","Refresh graph")
+            finally:op.detach()
+    except Exception as e:
+        failed("Export aborted",e);raise
+    finally:
+        report.append("Warnings: "+str(len(issues)))
+        try:
+            report_path.parent.mkdir(parents=True,exist_ok=True)
+            report_path.write_text("\n".join(report)+"\n",encoding="utf-8")
+        except OSError:pass
+    return f"XRD r42: {len(traces)} editable curves and worksheets; {len(issues)} diagnostic warnings. Peak and phase annotations not exported."
+
+def export(p):
+    if p.get("module")=="XPS":return export_xps(p)
+    return export_xrd(p)
+
 def main():
     if os.name=="nt":
         import msvcrt
@@ -431,7 +510,7 @@ def main():
         msg=read_message()
         if msg.get("type")=="ping":
             ready=importlib.util.find_spec("originpro") is not None
-            respond(ready,"PlotBench Connect 1.6 beta / XPS r26; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
+            respond(ready,"PlotBench Connect 1.7 beta / XPS r26 / XRD r42; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
         elif msg.get("type")=="export":
             respond(True,export(validate(msg["payload"])))
         else: raise ValueError("Unsupported request")

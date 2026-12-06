@@ -63,7 +63,7 @@ def main():
     except tk.TclError: pass
     frame=ttk.Frame(app,padding=24); frame.pack(fill="both",expand=True)
     ttk.Label(frame,text="PlotBench Connect",font=("Segoe UI",22,"bold")).pack(anchor="w")
-    ttk.Label(frame,text="Origin integration · 1.6 beta / XPS r26",font=("Segoe UI",11)).pack(anchor="w",pady=(0,12))
+    ttk.Label(frame,text="Origin integration · 1.7 beta / XPS r26 / XRD r42",font=("Segoe UI",11)).pack(anchor="w",pady=(0,12))
     ttk.Label(frame,text="Install the local connector for the official PlotBench Connect Chrome extension. No Python, PowerShell, extension ID or administrator access is required.",wraplength=500).pack(anchor="w",pady=(0,12))
     ttk.Label(frame,text="The official extension is registered automatically. Install it from the Chrome Web Store when available.",wraplength=500).pack(anchor="w",pady=(0,12))
     import webbrowser

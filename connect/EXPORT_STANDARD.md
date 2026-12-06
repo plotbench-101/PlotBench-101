@@ -1,0 +1,3 @@
+# PlotBench Origin export standard
+
+Validated visual baseline: XPS r26, user-confirmed. Keep raw, processed and displayed values editable. Create worksheets before graphs. Preserve user-selected frame aspect and numeric ranges; size the page explicitly in printer dots, reserve font-aware margins, and keep legends outside data as static labels using the Origin Python API. Do not regenerate legend on plot visibility changes. Apply module-specific grouping, fills and axis formatting, retain diagnostic readback and explicit connector revision. Do not modify validated module routines when adding another module. XRD r42 adapts this baseline; peak and phase overlays still pending. Test each module in real Origin before declaring parity.

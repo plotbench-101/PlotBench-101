@@ -58,7 +58,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.permitted() or self.path!="/status":
             self.reply(403,{"ok":False});return
-        self.reply(200,{"ok":True,"version":"1.6-beta","xpsExportRevision":26,"modules":["XRD","XPS"],"service":"PlotBench Connect"})
+        self.reply(200,{"ok":True,"version":"1.7-beta","xpsExportRevision":26,"xrdExportRevision":42,"modules":["XRD","XPS"],"service":"PlotBench Connect"})
     def do_POST(self):
         if not self.permitted() or self.headers.get("X-PlotBench-Request")!="1":
             self.reply(403,{"ok":False,"message":"Untrusted request."});return
@@ -89,12 +89,12 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200,item["result"])
 
 def main():
-    app=tk.Tk();app.title("PlotBench Connect");app.geometry("590x420");app.minsize(540,370)
+    app=tk.Tk();app.title("PlotBench Connect");app.geometry("590x470");app.minsize(540,370)
     try:app.iconbitmap(str(ASSETS/"plotbench.ico"))
     except tk.TclError:pass
     frame=ttk.Frame(app,padding=24);frame.pack(fill="both",expand=True)
     ttk.Label(frame,text="PlotBench Connect",font=("Segoe UI",22,"bold")).pack(anchor="w")
-    ttk.Label(frame,text="Local Origin integration · 1.6 beta / XPS r26").pack(anchor="w")
+    ttk.Label(frame,text="Local Origin integration · 1.7 beta / XPS r26 / XRD r42").pack(anchor="w")
     status=tk.StringVar(value="Starting local connection…")
     ttk.Label(frame,textvariable=status,wraplength=480).pack(anchor="w",pady=16)
     ttk.Label(frame,text="Keep this window open while exporting. Only the official PlotBench website is permitted; you approve each export here. Closing this window disconnects the browser.",wraplength=480).pack(anchor="w")
@@ -103,7 +103,7 @@ def main():
         status.set("Cannot start connector. Close another running copy or check the port: "+str(e))
         ttk.Button(frame,text="Close",command=app.destroy).pack(anchor="w",pady=12);app.mainloop();return
     threading.Thread(target=server.serve_forever,daemon=True).start()
-    status.set("Ready · XPS exporter r26. Return to PlotBench and check connection.")
+    status.set("Ready · XPS r26 / XRD r42. Return to PlotBench and check connection.")
     active=[False]
     def finish(item,result):
         item["result"]=result;item["event"].set();active[0]=False
@@ -137,18 +137,19 @@ def main():
         if active[0]:
             messagebox.showinfo("PlotBench Connect","Finish or cancel the current request before closing.",parent=app);return
         closing.set();app.destroy()
-    def save_report():
+    def save_report(module='XPS'):
         from tkinter import filedialog
         import shutil
-        source=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/"last-xps-export-diagnostic.txt"
+        source=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/f"last-{module.lower()}-export-diagnostic.txt"
         if not source.is_file():
-            messagebox.showinfo("PlotBench Connect","No XPS export diagnostic yet. Run an XPS export first.",parent=app)
+            messagebox.showinfo("PlotBench Connect",f"No {module} export diagnostic yet. Run an export first.",parent=app)
             return
-        dest=filedialog.asksaveasfilename(parent=app,title="Save XPS diagnostic report",initialfile="PlotBench_XPS_r26_diagnostic.txt",defaultextension=".txt",filetypes=[("Text report","*.txt")])
+        dest=filedialog.asksaveasfilename(parent=app,title=f"Save {module} diagnostic report",initialfile=f"PlotBench_{module}_diagnostic.txt",defaultextension=".txt",filetypes=[("Text report","*.txt")])
         if dest:
             try:shutil.copyfile(source,dest);messagebox.showinfo("PlotBench Connect","Diagnostic report saved.",parent=app)
             except OSError as e:messagebox.showerror("PlotBench Connect",str(e),parent=app)
     ttk.Button(frame,text="Save XPS diagnostic report",command=save_report).pack(anchor="w",pady=(8,0))
+    ttk.Button(frame,text="Save XRD diagnostic report",command=lambda:save_report("XRD")).pack(anchor="w",pady=(4,0))
     ttk.Button(frame,text="Disconnect and close",command=close).pack(anchor="w",pady=12)
     app.protocol("WM_DELETE_WINDOW",close);app.after(100,poll);app.mainloop()
     server.shutdown();server.server_close()

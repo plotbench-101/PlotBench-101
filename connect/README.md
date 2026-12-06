@@ -1,3 +1,7 @@
+# Official Chrome onboarding
+
+The official extension ID is ikligglaefaeipkikmdcmeakinlidhfo. Version 0.4.0 adds a page-initiated native host check. Upload the new ZIP from the Windows workflow artifact to the existing store draft before submitting. Public setup download, demo data, reviewer instructions and privacy policy are linked from XRD Studio. The store listing is not yet approved. The local companion is retained as a fallback.
+
 # Extension-free Windows beta
 
 Download [PlotBench Connect](https://github.com/plotbench-101/PlotBench-101/releases/download/connect-local-beta/PlotBench_Connect.exe) after the release build succeeds. Open the portable companion, then use XRD Studio > Export to Origin > Check connection. Approve browser local network permission and the pairing dialog in the companion. Each export requires local confirmation. Close the companion when finished; it does not install a service or autostart. The executable is unsigned during beta. No extension, Python, PowerShell, account or manual ID is required. Origin license and end-to-end browser compatibility still need Windows testing. The browser-extension fallback is retained, including COD search.

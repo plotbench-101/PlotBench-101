@@ -5,7 +5,7 @@ chrome.runtime.onMessage.addListener((msg,sender,send)=>{
  const trusted=sender.id===chrome.runtime.id;
  const page=typeof sender.url==='string'&&sender.url.startsWith(SITE);
  const popup=sender.url===chrome.runtime.getURL('popup.html');
- if(!trusted||!((msg?.type==='export'&&page)||(msg?.type==='ping'&&popup)))return false;
+ if(!trusted||!((msg?.type==='export'&&page)||(msg?.type==='ping'&&(popup||page))))return false;
  if(msg.type==='export'&&(!msg.payload||msg.payload.schema!=='plotbench.graph.v1')){send({ok:false,message:'Invalid schema'});return false}
  let port;try{port=chrome.runtime.connectNative(HOST)}catch(e){send({ok:false,message:e.message});return false}
  let done=false;

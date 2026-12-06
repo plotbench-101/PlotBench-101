@@ -39,8 +39,16 @@ jobs:
             gh release create connect-local-beta --target "${{ github.sha }}" --title "PlotBench Connect local beta" --notes "Unsigned Windows beta. Run the companion while exporting. Origin integration requires local testing." --prerelease
             if ($LASTEXITCODE -ne 0) { throw "Release creation failed." }
           }
-          gh release upload connect-local-beta dist/PlotBench_Connect.exe --clobber
+          gh release upload connect-local-beta dist/PlotBench_Connect.exe dist/PlotBench_Connect_Setup.exe --clobber
           if ($LASTEXITCODE -ne 0) { throw "Upload failed." }
+      - name: Package store extension
+        run: Compress-Archive -Path connect/extension/* -DestinationPath dist/PlotBench_Connect_Chrome.zip -Force
+      - name: Upload Chrome package
+        uses: actions/upload-artifact@v4
+        with:
+          name: PlotBench_Connect_Chrome
+          path: dist/PlotBench_Connect_Chrome.zip
+          if-no-files-found: error
       - name: Upload beta setup
         uses: actions/upload-artifact@v4
         with:

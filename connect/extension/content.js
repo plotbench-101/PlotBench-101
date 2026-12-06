@@ -17,3 +17,11 @@ window.addEventListener('message',async e=>{
  let r;try{r=await chrome.runtime.sendMessage({type:'cod',path})}catch(err){r={ok:false,message:String(err.message||err)}}
  window.postMessage({type:'PB_COD_RESULT',id,...r},location.origin)
 });
+
+// Check the native host only after an explicit page request; never transfer data here.
+window.addEventListener('message',async e=>{
+ if(e.source!==window||e.origin!==location.origin||!location.pathname.startsWith('/PlotBench-101/')||e.data?.type!=='PB_CONNECT_CHECK')return;
+ const id=e.data.id;if(typeof id!=='string'||id.length>100)return;
+ let r;try{r=await chrome.runtime.sendMessage({type:'ping'})}catch(err){r={ok:false,message:String(err.message||err)}}
+ window.postMessage({type:'PB_CONNECT_CHECK_RESULT',id,ok:!!r?.ok,message:r?.message||'No native response.',extensionVersion:chrome.runtime.getManifest().version},location.origin)
+});

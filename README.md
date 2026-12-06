@@ -1,6 +1,6 @@
 # PlotBench Foundation v1.0
 
-Launcher only. All eleven module cards are intentionally disabled; no scientific calculations, imports or plotting code are included. Appearance preferences retain the existing local-storage key and default to 65% brightness and #557EBD accent on a new browser profile. No external dependencies or network requests.
+Twelve launcher cards: eight active scientific modules (XRD, FTIR, UV–Vis/DRS, XPS, TGA/DTG, PL, Emerson gas evolution and DataExtract). Four remaining modules are in development. DataExtract revision 1 is a manual-extraction preview. Appearance preferences retain the existing local-storage key and default to 65% brightness and #557EBD accent on a new browser profile. No external dependencies or network requests.
 
 ## GitHub Pages
 For the clean restart, make a backup branch or tag of the existing repository first. Replace the old website files with the contents of this folder (not the ZIP). Remove obsolete module files and old workflows, especially any workflow referencing selftest.js. In Settings > Pages, choose Deploy from a branch, main, /(root). Commit the files. Alternatively use a new repository to preserve the existing website. No custom GitHub Actions workflow is needed for branch-based Pages deployment.

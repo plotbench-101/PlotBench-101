@@ -1,3 +1,7 @@
+# XPS r21 layout correction
+
+Analysis table remains collapsed when entering Analysis and closes on leaving it. Reference defaults to first available sample on entry; reference lines and sample shift markers are enabled by default, drawn in Analysis only. Workspace tracks explicit for collapsed/expanded rail, graph height tied to canvas, legacy XPS spacer sizes reset once, reset layout button. XPS native export r20 unchanged.
+
 # XPS r20
 
 Uses desktop v101 workbook-first creation, explicit worksheet dataset range strings, full grouping followed by fill-safe fallback, fill state readback, opacity fallback, page fitting before axis titles, and static compact key with classic legend fallback. Connector 1.2 beta is required for r20. The portable companion exposes Save XPS diagnostic report; report contains operation counts/statuses, not sample names or scientific XY data. Real Origin testing remains required.

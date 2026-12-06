@@ -1,0 +1,23 @@
+/* Explicit tracks prevent the hidden results rail from leaving implicit grid columns. */
+body[data-pb-module=xps] .workspace.pbResizableWorkspace{grid-template-rows:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);align-items:stretch}
+body[data-pb-module=xps] .workspace.pbResizableWorkspace:not(.xpsAnalysisOpen){grid-template-columns:clamp(180px,var(--pb-sidebar,15rem),38%) 9px minmax(0,1fr)}
+body[data-pb-module=xps] .workspace.pbResizableWorkspace.xpsAnalysisOpen{grid-template-columns:clamp(180px,var(--pb-sidebar,15rem),30%) 9px minmax(0,1fr) 9px clamp(240px,var(--pb-results,28%),42%)}
+body[data-pb-module=xps] .workspace.pbResizableWorkspace>aside,body[data-pb-module=xps] .workspace.pbResizableWorkspace>.plotarea,body[data-pb-module=xps] .workspace.pbResizableWorkspace>#lossPanel{grid-row:1;min-height:0;min-width:0}
+body[data-pb-module=xps] .workspace.pbResizableWorkspace:not(.xpsAnalysisOpen)>#lossPanel,body[data-pb-module=xps] .workspace.pbResizableWorkspace:not(.xpsAnalysisOpen)>.pbResultsHandle{display:none!important}
+body[data-pb-module=xps] .workspace.pbResizableWorkspace.xpsAnalysisOpen>.pbResultsHandle{display:flex;grid-column:4;grid-row:1}
+body[data-pb-module=xps] .workspace.pbResizableWorkspace.xpsAnalysisOpen>#lossPanel{grid-column:5;max-height:none}
+body[data-pb-module=xps] .plotarea{align-self:stretch}
+body[data-pb-module=xps] .graph:not(.pbSized-y){height:max(250px,var(--xps-canvas-height,250px));min-height:250px;max-height:none}
+body[data-pb-module=xps] .graph.pbSized-y{height:var(--pb-user-height)!important;min-height:280px}
+body[data-pb-module=xps] #plotViewport{flex:1 1 0;min-height:0;min-width:0;overflow:auto}
+body[data-pb-module=xps] #legendPane,body[data-pb-module=xps] .xpsAnalysisOpen #legendPane{flex:0 0 min(16rem,30%);min-width:100px;max-width:45%;overflow:hidden}
+body[data-pb-module=xps] #legendPane.pbLegendSized,body[data-pb-module=xps] .xpsAnalysisOpen #legendPane.pbLegendSized{flex:0 0 var(--pb-legend-width);max-width:45%}
+body[data-pb-module=xps] .pbResize{z-index:2;pointer-events:auto}
+body[data-pb-module=xps] .pbResize-x{width:9px;min-width:9px}
+body[data-pb-module=xps] .pbResize-y{height:9px;min-height:9px}
+body[data-pb-module=xps] .controls.xpsPrimary.pbResizeGroup{grid-template-columns:var(--pb-columns)!important}
+body[data-pb-module=xps] .controls.xpsPrimary.pbResizeGroup>.pbLowerHandle{display:flex}
+@container(max-width:800px){body[data-pb-module=xps] .controls.xpsPrimary.pbResizeGroup{grid-template-columns:minmax(0,1fr)!important}body[data-pb-module=xps] .controls.xpsPrimary.pbResizeGroup>.pbLowerHandle{display:none}}
+@container(max-width:600px){body[data-pb-module=xps] .graph,body[data-pb-module=xps] .graph.pbSized-y{flex-direction:column;height:auto!important}body[data-pb-module=xps] #plotViewport{flex:none;width:100%}body[data-pb-module=xps] #legendPane,body[data-pb-module=xps] #legendPane.pbLegendSized{flex:none;width:100%;max-width:none;max-height:10rem}body[data-pb-module=xps] .graph>.pbLegendHandle{display:none}}
+@media(max-width:1150px){body[data-pb-module=xps] .workspace.pbResizableWorkspace.xpsAnalysisOpen{grid-template-columns:clamp(180px,var(--pb-sidebar,15rem),38%) 9px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}body[data-pb-module=xps] .workspace.pbResizableWorkspace.xpsAnalysisOpen>#lossPanel{grid-column:3;grid-row:2;max-height:34vh}body[data-pb-module=xps] .workspace.pbResizableWorkspace.xpsAnalysisOpen>.pbResultsHandle{display:none}}
+@media(max-width:850px){body[data-pb-module=xps] .workspace.pbResizableWorkspace{display:flex;flex-direction:column;overflow:auto}body[data-pb-module=xps] .workspace.pbResizableWorkspace>.pbSidebarHandle{display:none}body[data-pb-module=xps] .plotarea{overflow:visible}}

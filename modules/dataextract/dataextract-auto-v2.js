@@ -1,0 +1,40 @@
+/* Original region-constrained pixel tracing. No DOM. */
+(function(root){
+function detectFrame(im){const {width:w,height:h,data}=im;const dark=(x,y)=>{const i=4*(y*w+x);return data[i+3]>100&&Math.max(data[i],data[i+1],data[i+2])<110;};function scan(horizontal){const a=[],n=horizontal?h:w,m=horizontal?w:h;for(let i=0;i<n;i++){let start=0,last=-4,best=0,L=0,R=0;for(let j=0;j<m;j++)if(horizontal?dark(j,i):dark(i,j)){if(j-last>3)start=j;last=j;if(j-start+1>best){best=j-start+1;L=start;R=j;}}if(best>=.4*m)a.push({p:i,L,R,len:best});}return a;}
+const H=scan(true),V=scan(false);if(!H.length||!V.length)return {left:0,right:w-1,top:0,bottom:h-1,confidence:.2};let b=H.at(-1),v=V[0],left=v.p,right=b.R,top=v.L,bottom=b.p;return {left,right,top,bottom,confidence:right-left>w*.35&&bottom-top>h*.25?.75:.3};}
+function trace(im,r,opt={}){
+ const {width:w,height:h,data}=im,l=Math.max(0,Math.ceil(r.left)),rr=Math.min(w-1,Math.floor(r.right)),t=Math.max(0,Math.ceil(r.top)),b=Math.min(h-1,Math.floor(r.bottom)),W=rr-l+1,H=b-t+1;
+ if(W<4||H<4)throw Error('Select a larger region');
+ const color=opt.color||[0,0,0],tol=Math.max(5,opt.tolerance||65),step=Math.max(1,Math.floor(opt.step||1)),mask=new Uint8Array(W*H),rowCount=new Uint32Array(H),colCount=new Uint32Array(W);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=4*((t+y)*w+l+x),a=data[i+3]/255,dr=data[i]*a+255*(1-a)-color[0],dg=data[i+1]*a+255*(1-a)-color[1],db=data[i+2]*a+255*(1-a)-color[2];if(dr*dr+dg*dg+db*db<=tol*tol){mask[y*W+x]=1;rowCount[y]++;colCount[x]++;}}
+ let removed=0;
+ if(opt.rejectBorders!==false){const margin=Math.max(3,Math.min(12,Math.ceil(H*.06))),edgeX=Math.max(2,Math.min(8,Math.ceil(W*.02)));
+ for(let y=0;y<H;y++)if(rowCount[y]>=W*.78&&(y<margin||H-1-y<margin||(Number.isFinite(opt.axisY)&&Math.abs(t+y-opt.axisY)<=4))){mask.fill(0,y*W,(y+1)*W);removed++;}
+ for(let x=0;x<W;x++)if(colCount[x]>=H*.78&&(x<edgeX||W-1-x<edgeX||(Number.isFinite(opt.axisX)&&Math.abs(l+x-opt.axisX)<=4))){for(let y=0;y<H;y++)mask[y*W+x]=0;removed++;}
+ }
+ const columns=[];for(let x=0;x<W;x++){let runs=[];for(let y=0;y<H;){if(!mask[y*W+x]){y++;continue;}const a=y;while(y<H&&mask[y*W+x])y++;runs.push({lo:t+a,hi:t+y-1,mid:t+(a+y-1)/2,n:y-a});}columns.push(runs);}
+ const guides=(opt.guides||[]).filter(p=>Number.isFinite(p.px)&&Number.isFinite(p.py)&&p.px>=l&&p.px<=rr).sort((a,b)=>a.px-b.px);
+ const median=a=>{a.sort((x,y)=>x-y);return a[Math.floor(a.length/2)]||2;};
+ const thickness=Math.max(1,median(columns.flatMap(c=>c.map(r=>r.n)).filter(n=>n<Math.max(4,H*.12))));
+ function target(x){if(!guides.length)return null;if(x<=guides[0].px)return guides[0].py;if(x>=guides.at(-1).px)return guides.at(-1).py;let i=1;while(guides[i].px<x)i++;const a=guides[i-1],z=guides[i];return a.py+(z.py-a.py)*(x-a.px)/Math.max(1e-9,z.px-a.px);}
+ const layers=[];let previous=null;
+ for(let x=0;x<W;x++){const runs=columns[x];if(!runs.length)continue;const goal=target(l+x),cost=[],back=[];for(let j=0;j<runs.length;j++){let q=runs[j],guideCost=goal===null?0:Math.min(12,Math.max(0,q.lo-goal,goal-q.hi)/Math.max(4,H*.12))*.65;
+ if(goal!==null&&guides.some(p=>Math.abs(p.px-(l+x))<=1))guideCost+=Math.max(0,q.lo-goal,goal-q.hi)*4;
+ const pref=opt.mode==='upper'?(q.mid-t)/H*.8:opt.mode==='lower'?(b-q.mid)/H*.8:0,base=guideCost+pref;
+ if(!previous){cost.push(base);back.push(-1);continue;}
+ let best=Infinity,idx=0;for(let k=0;k<previous.runs.length;k++){const p=previous.runs[k],gap=Math.max(0,p.lo-q.hi,q.lo-p.hi),dx=x-previous.x,transition=2*Math.log1p(gap/Math.max(1,thickness*dx))+.05*Math.abs(q.mid-p.mid)/Math.max(1,thickness*dx);const v=previous.cost[k]+transition+base;if(v<best){best=v;idx=k;}}cost.push(best);back.push(idx);}
+ previous={x,runs,cost,back};layers.push(previous);}
+ if(!layers.length)return {points:[],confidence:0,removed,ambiguous:0};
+ let index=layers.at(-1).cost.reduce((i,v,j,a)=>v<a[i]?j:i,0),path=[];
+ for(let i=layers.length-1;i>=0;i--){const a=layers[i];path.push({x:l+a.x,run:a.runs[index],alternatives:a.runs.length});index=a.back[index];}path.reverse();
+ const points=[];let prev=null,ambiguous=0,real=0;
+ for(let i=0;i<path.length;i++){const p=path[i],q=p.run;if((p.x-l)%step!==0)continue;let y=q.mid;
+ if(opt.peaks!=='center'&&q.n>Math.max(3,thickness*2.5)){const left=path[i-1]?.run,right=path[i+1]?.run;
+ if(left&&right){const near=(a,b)=>Math.max(0,a.lo-b.hi,b.lo-a.hi),upper={lo:q.lo,hi:q.lo+thickness},lower={lo:q.hi-thickness,hi:q.hi},up=near(left,upper)+near(right,upper),down=near(left,lower)+near(right,lower);
+ if(opt.peaks==='up'&&up<=down+thickness)y=q.lo+(thickness-1)/2;else if(opt.peaks==='down'&&down<=up+thickness)y=q.hi-(thickness-1)/2;}}
+ const v={px:p.x,py:y,manual:false};if(p.alternatives>1)ambiguous++;real++;
+ if(prev&&v.px-prev.px>step&&v.px-prev.px-step<=(opt.gap||0))for(let x=prev.px+step;x<v.px;x+=step)points.push({px:x,py:prev.py+(v.py-prev.py)*(x-prev.px)/(v.px-prev.px),interpolated:true});points.push(v);prev=v;}
+ return {points,confidence:real/(Math.floor((W-1)/step)+1),removed,ambiguous:real?ambiguous/real:0};
+}
+root.PBExtract={detectFrame,trace};if(typeof module!=='undefined')module.exports=root.PBExtract;
+})(globalThis);

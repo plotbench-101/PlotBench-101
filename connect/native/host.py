@@ -65,167 +65,265 @@ def validate_xps(p):
     return p
 
 def export_xps(p):
-    """Desktop v101-derived plot-index styling, independent baseline per component."""
-    import contextlib, gc
-    warnings=["Combined panel grids are exported as separate editable graphs; peak annotations are not included."]
-    def rgb(value):
-        return tuple(int(value[i:i+2],16) for i in (1,3,5))
+    """Adapt v101 desktop graph creation order and LabTalk routines to browser XY data."""
+    import contextlib, gc, datetime
+    from pathlib import Path
+    report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/"last-xps-export-diagnostic.txt"
+    report=["PlotBench Connect 1.2 beta | XPS exporter r20",
+            "Diagnostic contains operation names and counts only; no spectra, sample names or filenames.",
+            "UTC "+datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            f"Input: {len(p['curves'])} scientific curves, {sum(bool(c.get('fill')) for c in p['curves'])} fill references, {len(p['panels'])} panels."]
+    issues=set()
+    counts={"curves":0,"references":0,"expected":0,"fill_verified":0,"fill_expected":0,"legends":0}
+    def note(s):report.append(s)
+    def failed(what,e):
+        issues.add(what)
+        note("ERROR "+what+" ["+type(e).__name__+"]")
+    def rgb(value):return tuple(int(value[i:i+2],16) for i in (1,3,5))
     def bounded(value,lo,hi,default):
         try:return min(hi,max(lo,number(value)))
         except (ValueError,TypeError):return default
     def clean(s):
-        return str(s).replace("\\","/").replace('"',"'").replace("%","％")
-    def base(s):
-        return re.sub(r"\s*\(\d+\)$","",s)
-    with contextlib.redirect_stdout(sys.stderr):
-        import originpro as op
-        try:
-            op.set_show(True)
-            for panel in p["panels"]:
-                graph=op.new_graph(template="line",lname=panel["title"])
-                gl=graph[0]
-                graph_name=graph.name
-                if not re.fullmatch(r"[A-Za-z0-9_]+",graph_name): raise ValueError("Unexpected Origin graph identifier")
-                groups={}
-                for idx in panel["indices"]:
-                    c=p["curves"][idx]
-                    groups.setdefault((c["sample"],c["region"],c["source"]),[]).append(c)
-                traces=[]
-                def lt(cmd):
-                    gl.lt_exec(cmd)
-                def block(k,opts):
-                    return "{range rr=["+graph_name+"]1!"+str(k)+"; "+" ".join("set rr "+o+";" for o in opts)+"}"
-                def safe(cmd,what):
-                    try:lt(cmd);return True
-                    except Exception as e:warnings.append(what+": "+str(e)[:70]);return False
-                for key,items in groups.items():
-                    w=op.new_sheet("w",lname=key[0]+" - "+key[1])
-                    w.cols=sum(8 if c.get("fill") else 6 for c in items)
-                    col=0
-                    for c in items:
-                        def write_pair(start,xy,lname,xname):
-                            w.from_list(start,[v[0] for v in xy],lname=xname,axis="X")
-                            w.from_list(start+1,[float("nan") if v[1] is None else v[1] for v in xy],lname=lname,axis="Y")
-                        for j,k in enumerate(("raw","processed","display")):
-                            write_pair(col+j*2,c[k],c["label"] if k=="display" else c["channel"]+" "+k,k.capitalize()+" binding energy (eV)")
-                        pl=gl.add_plot(w,colx=col+4,coly=col+5,type="s" if c["markers"] else "l")
-                        if pl is None:raise RuntimeError("Origin could not create XPS curve")
-                        try:idx=pl.index()+1
-                        except Exception:idx=len(traces)+1
-                        traces.append(dict(c,index=idx,group=key))
-                        del pl
-                        if c.get("fill"):
-                            write_pair(col+6,c["fillBase"],"Fill reference ("+c["channel"]+")","Fill reference binding energy (eV)")
-                            pl=gl.add_plot(w,colx=col+6,coly=col+7,type="l")
-                            if pl is None:raise RuntimeError("Origin could not create component reference")
-                            try:idx=pl.index()+1
-                            except Exception:idx=len(traces)+1
-                            traces.append(dict(c,index=idx,kind="companion",markers=False,fill=False,group=key))
-                            del pl
-                        col+=8 if c.get("fill") else 6
-                gc.collect()
-                def style_all():
-                    for t in traces:
-                        k=t["index"];r,g,b=rgb(t["color"])
-                        safe(f"layer.plot{k}.color=color({r},{g},{b});","Curve color")
-                        if t["kind"]=="companion":
-                            opts=["-w 250","-tpl 0","-pf 0"]
-                        elif t["markers"]:
-                            safe(f"layer.plot{k}.symbol.kind=2; layer.plot{k}.symbol.size={t['markerSize']:g}; layer.plot{k}.symbol.interior={2 if t.get('hollow',True) else 1};","Marker style")
-                            opts=["-pf 0"]
-                        else:
-                            dash={"solid":0,"dash":1,"dot":2,"dashdot":3}.get(t.get("dash"),0)
-                            opts=[f"-w {round(500*t['width'])}",f"-d {dash}"]
-                            opts+=["-pf 1","-pfv 8","-pfn 1",f"-pfb color({r},{g},{b})"] if t.get("fill") else ["-pf 0"]
-                        try:lt(block(k,opts))
-                        except Exception:
-                            for opt in opts:safe(block(k,[opt]),"Plot style")
-                        if t.get("fill"):
-                            safe(block(k,["-paal 0",f"-tpp {round(100*t['fillAlpha'])}"]),"Component opacity")
-                def group():
-                    # Desktop fill-safe mode: only group the contiguous non-fill tail.
-                    for key in groups:
-                        ids=[t["index"] for t in traces if t["group"]==key and t["kind"] not in ("components","companion")]
-                        if len(ids)>1 and ids==list(range(ids[0],ids[-1]+1)):
-                            if safe(f"layer -g {ids[0]} {ids[-1]};","Sample grouping"):
-                                safe(block(ids[0],["-gm 1"]),"Independent group styling")
-                style_all()
-                group()
-                style_all()
-                for t in traces:
-                    safe(block(t["index"],["-pf 1" if t.get("fill") else "-pf 0"]),"Fill state")
-                def verify_fills():
+        return str(s).replace("\\","/").replace('"',"'").replace("%","％").replace("$","＄")
+    def base(s):return re.sub(r"\s*\(\d+\)$","",s)
+    def nice(span,n=5):
+        raw=abs(span)/max(1,n)
+        if raw<=0 or not math.isfinite(raw):return 1.0
+        mag=10**math.floor(math.log10(raw))
+        return min((m*mag for m in (1,2,2.5,5,10) if m*mag>=raw),default=10*mag)
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            import originpro as op
+            try:
+                op.set_show(True)
+                for pn,panel in enumerate(p["panels"],1):
+                    groups={}
+                    for idx in panel["indices"]:
+                        c=p["curves"][idx]
+                        groups.setdefault((c["sample"],c["region"],c["source"]),[]).append(c)
+                    # Desktop order: write ALL worksheets first; retain range strings only,
+                    # then create graph and curves so active-page context is not a worksheet.
+                    traces=[]
+                    for gi,(key,items) in enumerate(groups.items(),1):
+                        w=op.new_sheet("w",lname=key[0]+" - "+key[1])
+                        w.cols=sum(8 if c.get("fill") else 6 for c in items)
+                        ref=w.lt_range(False)
+                        col=0
+                        for c in items:
+                            def write_pair(start,xy,lname,xname):
+                                w.from_list(start,[v[0] for v in xy],lname=xname,axis="X")
+                                w.from_list(start+1,[float("nan") if v[1] is None else v[1] for v in xy],lname=lname,axis="Y")
+                            for j,k in enumerate(("raw","processed","display")):
+                                write_pair(col+j*2,c[k],c["label"] if k=="display" else c["channel"]+" "+k,k.capitalize()+" binding energy (eV)")
+                            traces.append(dict(c,group=gi,rng=f"{ref}!({col+5},{col+6})"))
+                            if c.get("fill"):
+                                write_pair(col+6,c["fillBase"],"Fill reference ("+c["channel"]+")","Fill reference binding energy (eV)")
+                                traces.append(dict(c,group=gi,kind="companion",markers=False,fill=False,rng=f"{ref}!({col+7},{col+8})"))
+                            col+=8 if c.get("fill") else 6
+                        del w
+                    gc.collect()
+                    graph=op.new_graph(template="line",lname=panel["title"])
+                    gl=graph[0]
+                    graph_name=graph.name
+                    if not re.fullmatch(r"[A-Za-z0-9_]+",graph_name):raise ValueError("Unexpected Origin graph identifier")
+                    graph.activate()
                     try:
+                        for pl in list(gl.plot_list()):pl.remove()
+                    except Exception as e:failed("Clear template plots",e)
+                    counts["expected"]+=len(traces)
+                    for n,t in enumerate(traces,1):
+                        pl=gl.add_plot(t["rng"],type="s" if t["markers"] else "l")
+                        if pl is None:raise RuntimeError("Origin could not create XPS plot "+str(n))
+                        try:t["index"]=pl.index()+1
+                        except Exception:t["index"]=n
+                        if t["kind"]=="companion":counts["references"]+=1
+                        else:counts["curves"]+=1
+                        del pl
+                    gc.collect()
+                    try:
+                        actual=len(gl.plot_list())
+                        note(f"Panel {pn}: expected {len(traces)} plot objects, Origin reports {actual}.")
+                        if actual!=len(traces):issues.add("Unexpected plot count")
+                    except Exception as e:failed("Plot count readback",e)
+                    def lt(cmd):
+                        result=gl.lt_exec(cmd)
+                        if result is False:raise RuntimeError("Origin rejected command")
+                    def safe(cmd,what):
+                        try:lt(cmd);note("OK "+what);return True
+                        except Exception as e:failed(what,e);return False
+                    def block(k,opts):
+                        return "{range rr=["+graph_name+"]1!"+str(k)+"; "+" ".join("set rr "+o+";" for o in opts)+"}"
+                    def style_all(stage):
+                        note("STYLE "+stage)
+                        for t in traces:
+                            k=t["index"];r,g,b=rgb(t["color"])
+                            what=f"Plot {k} {t['kind']}"
+                            safe(f"layer.plot{k}.color=color({r},{g},{b});",what+" color")
+                            if t["kind"]=="companion":
+                                opts=["-w 250","-tpl 0","-pf 0"]
+                            elif t["markers"]:
+                                for prop,value in (("kind",2),("size",t["markerSize"]),("interior",2 if t.get("hollow",True) else 1)):
+                                    safe(f"layer.plot{k}.symbol.{prop}={value:g};",what+" marker "+prop)
+                                opts=["-pf 0"]
+                            else:
+                                dash={"solid":0,"dash":1,"dot":2,"dashdot":3}.get(t.get("dash"),0)
+                                opts=[f"-w {round(500*t['width'])}",f"-d {dash}"]
+                                opts+=["-pf 1","-pfv 8","-pfn 1",f"-pfb color({r},{g},{b})"] if t.get("fill") else ["-pf 0"]
+                            try:lt(block(k,opts));note("OK "+what+" style block")
+                            except Exception:
+                                for opt in opts:safe(block(k,[opt]),what+" set "+opt.split()[0])
+                            if t.get("fill"):
+                                opacity=round(100*t["fillAlpha"])
+                                if not safe(block(k,["-paal 0",f"-tpp {opacity}"]),what+" pattern opacity"):
+                                    safe(block(k,[f"-tpl {max(opacity,25)}"]),what+" opacity fallback")
+                    def group(fill_safe):
+                        for gi in range(1,len(groups)+1):
+                            ids=[t["index"] for t in traces if t["group"]==gi and (not fill_safe or t["kind"] not in ("components","companion"))]
+                            if len(ids)<2:continue
+                            if ids!=list(range(ids[0],ids[-1]+1)):
+                                note("SKIP non-contiguous group "+str(gi));continue
+                            if safe(f"layer -g {ids[0]} {ids[-1]};",f"Group {gi}"):
+                                # All three independent-mode attempts from desktop v101.
+                                for cmd in (block(ids[0],["-gm 1"]),f"layer.plot={ids[0]};","set %C -gm 1;"):
+                                    safe(cmd,f"Group {gi} independent mode")
+                    def read_fills(stage):
+                        good=0;expected=0;all_ok=True
                         for t in traces:
                             if not t.get("fill") and t["kind"]!="envelope":continue
-                            lt("{range rr=["+graph_name+"]1!"+str(t["index"])+"; get rr -pf aisfchk;}")
-                            if int(round(op.lt_float("aisfchk")))!=int(bool(t.get("fill"))):return False
-                        return True
-                    except Exception:return False
-                if not verify_fills():
-                    safe("layer -gu;","Ungroup fallback")
-                    style_all()
-                    if not verify_fills():warnings.append("Component fill state could not be verified in Origin.")
-                ax,ay=panel["axes"]["x"],panel["axes"]["y"]
-                xlo,xhi=ax["min"],ax["max"];ylo,yhi=ay["min"],ay["max"]
-                legend=[]
-                main=[t for t in traces if t["kind"] in ("raw","envelope","background")]
-                if panel.get("shared") or len(groups)==1:
-                    for kind,title in (("raw","Experimental"),("envelope","Total fit"),("background","Background")):
-                        t=next((t for t in main if t["kind"]==kind),None)
-                        if t:legend.append((t["index"],title))
-                else:
-                    for key in sorted(groups,key=lambda k:-max(t.get("offset",0) for t in groups[k])):
-                        t=next((t for t in main if t["group"]==key and t["kind"]=="raw"),None) or next((t for t in main if t["group"]==key and t["kind"]=="envelope"),None)
-                        if t:legend.append((t["index"],key[0]))
-                seen=set()
-                for t in traces:
-                    if t["kind"]=="components" and base(t["channel"]) not in seen:
-                        seen.add(base(t["channel"]));legend.append((t["index"],base(t["channel"])))
-                width=bounded(panel.get("widthCm"),4,25,9)
-                height=bounded(panel.get("heightCm"),3,30,9)
-                font=bounded(panel.get("font"),6,36,14)
-                axisfont=bounded(panel.get("axisFont"),6,36,16)
-                legendfont=min(12,font)
-                # Desktop pre-pass: reserve room for the logical key above curves.
-                frac=min(.65,(len(legend)*1.35*legendfont+6)/28.35/height) if legend else 0
-                if frac:yhi=ylo+(yhi-ylo)/(1-frac)
-                safe(f"layer.x.from={xlo:.12g}; layer.x.to={xhi:.12g}; layer.x.reverse={int(panel['reverse'])};","Binding energy axis")
-                safe(f"layer.y.from={ylo:.12g}; layer.y.to={yhi:.12g};","Intensity axis")
-                for key,axis in (("x",ax),("y",ay)):
-                    if axis["step"]>0:safe(f"layer.{key}.inc={axis['step']:.12g};","Tick interval")
-                    safe(f"layer.{key}.showAxes={3 if axis.get('line',True) else 0}; layer.{key}.showLabels={int(axis.get('numbers',True) and not (key=='y' and panel.get('stacked')))}; layer.{key}.ticks={5 if axis.get('marks',True) else 0}; layer.{key}.label.pt={font:g}; layer.{key}.thickness=2;","Axis styling")
-                    try:gl.set_int(key+".showgrids",int(panel["grid"]))
-                    except Exception:pass
-                safe(f"layer.unit=3; layer.left=2.4; layer.top=0.8; layer.width={width:g}; layer.height={height:g};","Graph size")
-                for key,axis in (("x",ax),("y",ay)):
-                    try:
-                        gl.axis(key).title=axis["title"] if axis["showTitle"] else ""
-                        safe(f"{'xb' if key=='x' else 'yl'}.fsize={axisfont:g};","Axis title size")
-                    except Exception as e:warnings.append("Axis title: "+str(e)[:70])
-                safe("label -r legend;","Remove automatic legend")
-                if legend:
-                    lines=[r"\l("+str(i)+") "+clean(text) for i,text in legend]
-                    wf=min(.85,(max(len(s) for _,s in legend)*.55*legendfont+28)/28.35/width)
-                    xpos=xhi-(.985-wf)*(xhi-xlo) if panel["reverse"] else xlo+(.985-wf)*(xhi-xlo)
-                    try:
-                        obj=gl.add_label("\n".join(lines),xpos,yhi-.01*(yhi-ylo))
-                        obj.set_float("fsize",legendfont);obj.set_int("attach",2);obj.set_int("showframe",0)
-                        try:obj.name="XPSKey"
+                            k=t["index"];want=int(bool(t.get("fill")))
+                            if want:expected+=1
+                            try:
+                                lt("aisfchk=-999;")
+                                lt("{range rr=["+graph_name+"]1!"+str(k)+"; get rr -pf aisfchk;}")
+                                got=int(round(op.lt_float("aisfchk")))
+                                note(f"READ {stage} plot {k} fill expected={want} actual={got}")
+                                if got!=want:all_ok=False
+                                elif want:good+=1
+                            except Exception as e:failed("Fill readback plot "+str(k),e);all_ok=False
+                        return all_ok,good,expected
+                    style_all("before grouping")
+                    group(False)
+                    style_all("full grouping")
+                    if not read_fills("full grouping")[0]:
+                        safe("layer -gu;","Ungroup full groups")
+                        style_all("ungrouped")
+                        group(True)
+                        style_all("fill-safe groups")
+                        note("Grouping mode: fill-safe")
+                    else:note("Grouping mode: full")
+                    for t in traces:safe(block(t["index"],["-pf 1" if t.get("fill") else "-pf 0"]),"Final fill plot "+str(t["index"]))
+                    safe("doc -uw;","Refresh before readback")
+                    ok,good,expected=read_fills("final")
+                    counts["fill_verified"]+=good;counts["fill_expected"]+=expected
+                    if not ok:issues.add("Fill readback mismatch")
+                    ax,ay=panel["axes"]["x"],panel["axes"]["y"]
+                    xlo,xhi=ax["min"],ax["max"];ylo,yhi=ay["min"],ay["max"]
+                    legend=[]
+                    main=[t for t in traces if t["kind"] in ("raw","envelope","background")]
+                    if panel.get("shared") or len(groups)==1:
+                        for kind,title in (("raw","Experimental"),("envelope","Total fit"),("background","Background")):
+                            t=next((t for t in main if t["kind"]==kind),None)
+                            if t:legend.append((t["index"],title))
+                    else:
+                        for gi in sorted(range(1,len(groups)+1),key=lambda i:-max(t.get("offset",0) for t in traces if t["group"]==i)):
+                            t=next((t for t in main if t["group"]==gi and t["kind"]=="raw"),None) or next((t for t in main if t["group"]==gi and t["kind"]=="envelope"),None)
+                            if t:legend.append((t["index"],t["sample"]))
+                    seen=set()
+                    for t in traces:
+                        if t["kind"]=="components" and base(t["channel"]) not in seen:
+                            seen.add(base(t["channel"]));legend.append((t["index"],base(t["channel"])))
+                    width=bounded(panel.get("widthCm"),4,25,9);height=bounded(panel.get("heightCm"),3,30,9)
+                    font=bounded(panel.get("font"),6,36,14);axisfont=bounded(panel.get("axisFont"),6,36,16);legendfont=min(12,font)
+                    frac=min(.65,(len(legend)*1.35*legendfont+6)/28.35/height) if legend else 0
+                    if frac:yhi=ylo+(yhi-ylo)/(1-frac)
+                    if not safe(f"layer.x.from={xlo:.12g}; layer.x.to={xhi:.12g}; layer.x.reverse={int(panel['reverse'])};","Binding energy direction"):
+                        safe(f"layer.x.from={xhi if panel['reverse'] else xlo:.12g}; layer.x.to={xlo if panel['reverse'] else xhi:.12g};","Binding energy fallback")
+                    safe(f"layer.y.from={ylo:.12g}; layer.y.to={yhi:.12g};","Intensity range")
+                    for key,axis in (("x",ax),("y",ay)):
+                        want_labels=int(axis.get("numbers",True) and not (key=="y" and panel.get("stacked")))
+                        step=axis["step"] or nice((xhi-xlo) if key=="x" else (yhi-ylo))
+                        for prop,value in (("inc",step),("minorTicks",1),("ticks",5 if axis.get("marks",True) else 0),("showAxes",3 if axis.get("line",True) else 0),("showLabels",want_labels),("thickness",2),("label.pt",font)):
+                            safe(f"layer.{key}.{prop}={value:g};",key+" axis "+prop)
+                        try:
+                            lt(f"aisaxchk=layer.{key}.showLabels;")
+                            got=int(round(op.lt_float("aisaxchk")))
+                            note(f"READ {key} axis labels expected={want_labels} actual={got}")
+                            if got!=want_labels:issues.add(key+" axis label readback mismatch")
+                        except Exception as e:failed(key+" axis label readback",e)
+                        try:gl.set_int(key+".showgrids",int(panel["grid"]))
+                        except Exception as e:failed(key+" grid",e)
+                    safe(f"layer.unit=3; layer.left=2.4; layer.top=0.8; layer.width={width:g}; layer.height={height:g};","Graph frame geometry")
+                    # Desktop fits the page BEFORE reconstructing titles and labels.
+                    fitted=False
+                    for cmd in ("pfit2l;","pfit2l margin:=1;"):
+                        try:
+                            op.lt_exec("win -a "+graph_name+"; "+cmd);fitted=True;note("OK Fit Page to Layers");break
                         except Exception:pass
+                    if not fitted:issues.add("Fit Page to Layers")
+                    graph.activate()
+                    for key,axis in (("x",ax),("y",ay)):
+                        obj="xb" if key=="x" else "yl"
+                        try:
+                            if axis["showTitle"]:
+                                gl.axis(key).title=axis["title"]
+                                safe(f"{obj}.fsize={axisfont:g};","Axis title size "+key)
+                            else:safe("label -r "+obj+";","Remove axis title "+key)
+                        except Exception as e:failed("Axis title "+key,e)
+                    safe("label -r legend;","Remove automatic legend")
+                    if legend:
+                        lines=[r"\l("+str(i)+") "+clean(text) for i,text in legend]
+                        wf=min(.85,(max(len(s) for _,s in legend)*.55*legendfont+28)/28.35/width)
+                        xpos=xhi-(.985-wf)*(xhi-xlo) if panel["reverse"] else xlo+(.985-wf)*(xhi-xlo)
+                        made=False
+                        try:
+                            obj=gl.add_label("\n".join(lines),xpos,yhi-.01*(yhi-ylo))
+                            if obj is not None:
+                                made=True
+                                for prop,value,setter in (("fsize",legendfont,obj.set_float),("attach",2,obj.set_int),("showframe",0,obj.set_int)):
+                                    try:setter(prop,value)
+                                    except Exception as e:failed("Legend "+prop,e)
+                                try:obj.name="XPSKey"
+                                except Exception as e:failed("Legend object name",e)
+                                del obj
+                        except Exception as e:failed("Static legend creation",e)
+                        if not made:
+                            # Restore desktop classic legend fallback; only generated plot
+                            # indices and sanitized labels enter the LabTalk string.
+                            try:
+                                lt("legend -r;")
+                                lt('legend.text$="'+"%(CRLF)".join(lines)+'";')
+                                lt(f"legend.fsize={legendfont:g}; legend.showframe=0;")
+                                made=True;note("OK Classic compact legend fallback")
+                            except Exception as e:failed("Classic legend fallback",e)
+                        if made:counts["legends"]+=1
+                        note(f"Panel {pn}: compact legend entries={len(legend)}, creation={'reported OK' if made else 'failed'}.")
+                    try:
+                        obj=gl.add_label(clean(panel.get("region",panel["title"])),xhi-.025*(xhi-xlo) if panel["reverse"] else xlo+.025*(xhi-xlo),yhi-.025*(yhi-ylo))
+                        if obj is not None:
+                            try:obj.set_float("fsize",legendfont)
+                            except Exception:pass
+                            try:obj.set_int("attach",2)
+                            except Exception:pass
                         del obj
-                    except Exception as e:warnings.append("Compact legend: "+str(e)[:70])
-                try:
-                    region=gl.add_label(clean(panel.get("region",panel["title"])),xhi-.025*(xhi-xlo) if panel["reverse"] else xlo+.025*(xhi-xlo),yhi-.025*(yhi-ylo))
-                    region.set_float("fsize",legendfont);region.set_int("attach",2)
-                    del region
-                except Exception:pass
-                graph.activate()
-                try:op.lt_exec("win -a "+graph_name+"; pfit2l;")
-                except Exception:warnings.append("Fit Page to Layers may be needed.")
-                safe("doc -uw;","Refresh graph")
-        finally:op.detach()
-    return f"Created {len(p['panels'])} editable XPS graph(s). "+" ".join(dict.fromkeys(warnings))
+                    except Exception as e:failed("Region label",e)
+                    safe("doc -uw;","Final graph refresh")
+                    del gl,graph
+                    gc.collect()
+            finally:op.detach()
+    except Exception as e:
+        failed("Export aborted",e)
+        raise
+    finally:
+        note("SUMMARY "+json.dumps(counts,sort_keys=True))
+        note("Warnings: "+str(len(issues))+" distinct operation failures/mismatches.")
+        try:
+            report_path.parent.mkdir(parents=True,exist_ok=True)
+            report_path.write_text("\n".join(report)+"\n",encoding="utf-8")
+        except OSError:pass
+    return (f"XPS r20: {counts['curves']} scientific curves + {counts['references']} fill references; "
+            f"{counts['fill_verified']}/{counts['fill_expected']} component fills verified; {counts['legends']} compact legends created. "
+            f"{len(issues)} diagnostic warnings. Use Save XPS diagnostic report in the companion. "
+            "Combined panel geometry and peak annotations remain unsupported.")
 
 def validate(p):
     if isinstance(p,dict) and p.get('schema')=='plotbench.graph.v1' and p.get('module')=='XPS': return validate_xps(p)
@@ -307,7 +405,7 @@ def main():
         msg=read_message()
         if msg.get("type")=="ping":
             ready=importlib.util.find_spec("originpro") is not None
-            respond(ready,"Native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
+            respond(ready,"PlotBench Connect 1.2 beta / XPS r20; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
         elif msg.get("type")=="export":
             respond(True,export(validate(msg["payload"])))
         else: raise ValueError("Unsupported request")

@@ -1,3 +1,7 @@
+# XPS r20
+
+Uses desktop v101 workbook-first creation, explicit worksheet dataset range strings, full grouping followed by fill-safe fallback, fill state readback, opacity fallback, page fitting before axis titles, and static compact key with classic legend fallback. Connector 1.2 beta is required for r20. The portable companion exposes Save XPS diagnostic report; report contains operation counts/statuses, not sample names or scientific XY data. Real Origin testing remains required.
+
 # XPS Studio r19
 
 Desktop AiSight v101 xps_origin_export.py adapted for web export: separate fill reference per component, plot-index LabTalk styling, fill-safe grouping and readback, logical static legend, graph frame in cm and fit-page-to-layer, reversed binding energy. Preserves web numerical offsets. Multi-panel layouts remain separate graphs; annotations and peak tables remain separate CSV. Windows/Origin testing pending.

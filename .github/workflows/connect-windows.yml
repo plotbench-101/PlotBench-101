@@ -23,8 +23,10 @@ jobs:
           node --check connect/extension/content.js
           node --check connect/extension/worker.js
           node --check modules/xrd/xrd-project-r41.js
-          node --check modules/xps/xps-project-r19.js
+          node --check modules/xps/xps-project-r20.js
+          node --check connect/local-export.js
           python connect/native/test_xps.py
+          python -m py_compile connect/setup/setup.py connect/setup/local_connector.py
           python -m py_compile connect/native/host.py
       - name: Build branded native host
         run: |

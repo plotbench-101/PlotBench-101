@@ -353,7 +353,7 @@ def export_xps(p):
 
 def validate(p):
     if isinstance(p,dict) and p.get('schema')=='plotbench.graph.v1' and p.get('module')=='XPS': return validate_xps(p)
-    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module") not in ("XRD","FTIR"): raise ValueError("Unsupported graph schema")
+    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module") not in ("XRD","FTIR","DRS"): raise ValueError("Unsupported graph schema")
     if p.get("layout") not in {"manual","auto","overlay","focus"}: raise ValueError("Unsupported plot layout")
     curves=p["curves"]
     if not isinstance(curves,list) or not 1<=len(curves)<=50: raise ValueError("Expected 1–50 curves")
@@ -369,6 +369,14 @@ def validate(p):
             for pt in pts:
                 if not isinstance(pt,list) or len(pt)!=2: raise ValueError("Invalid XY pair")
                 number(pt[0]);number(pt[1])
+    if p["module"]=="DRS":
+        if p.get("graphKind") not in ("optical","tauc"):raise ValueError("Invalid DRS graph kind")
+        for c in curves:
+            if c.get("role","sample") not in ("sample","fit"):raise ValueError("Invalid curve role")
+            if "fit" in c:
+                fit=c["fit"]
+                for k in ("eg","m","b","r2","lo","hi","points","model"):number(fit[k])
+                if not 0<=fit["r2"]<=1 or not fit["lo"]<fit["hi"]:raise ValueError("Invalid fit metadata")
     for key in ("x","y"):
         a=p["axes"][key]
         label(a["title"])
@@ -401,9 +409,9 @@ def export_xrd(p):
     """XPS r26 page/label method adapted to editable diffraction curves."""
     import contextlib, gc, datetime
     from pathlib import Path
-    module=p["module"];revision=43 if module=="XRD" else 15
+    module=p["module"];revision={"XRD":43,"FTIR":15,"DRS":16}[module]
     report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/f"last-{module.lower()}-export-diagnostic.txt"
-    report=[f"PlotBench Connect 1.8 beta | {module} r{revision}","No sample names or scientific data included.",datetime.datetime.now(datetime.timezone.utc).isoformat()]
+    report=[f"PlotBench Connect 1.9 beta | {module} r{revision}","No sample names or scientific data included.",datetime.datetime.now(datetime.timezone.utc).isoformat()]
     issues=set()
     def failed(what,e):
         issues.add(what);report.append("ERROR "+what+" ["+type(e).__name__+"]")
@@ -419,8 +427,14 @@ def export_xrd(p):
                     w.cols=6
                     for j,k in enumerate(("raw","processed","display")):
                         xy=c[k]
-                        w.from_list(j*2,[v[0] for v in xy],lname=(("Raw wavenumber","Processed wavenumber","Displayed wavenumber") if module=="FTIR" else ("Raw 2theta","Processed 2theta","Displayed X"))[j],axis="X")
+                        w.from_list(j*2,[v[0] for v in xy],lname=(("Raw wavelength (nm)","Processed "+ax["x"]["title"],"Displayed "+ax["x"]["title"]) if module=="DRS" else ("Raw wavenumber","Processed wavenumber","Displayed wavenumber") if module=="FTIR" else ("Raw 2theta","Processed 2theta","Displayed X"))[j],axis="X")
                         w.from_list(j*2+1,[v[1] for v in xy],lname=(c["name"]+" raw",c["name"]+" processed",c["label"])[j],axis="Y")
+                    if module=="DRS" and c.get("role")=="fit":
+                        w.from_list(0,[v[0] for v in c["display"]],lname="Fit photon energy (eV)",axis="X")
+                        w.from_list(1,[v[1] for v in c["display"]],lname="Linear fit",axis="Y")
+                    if module=="DRS" and "fit" in c:
+                        fit=c["fit"];w.cols=14
+                        for fi,(fk,fl) in enumerate((("eg","Eg (eV)"),("model","Tauc exponent"),("lo","Fit start (eV)"),("hi","Fit end (eV)"),("m","Slope"),("b","Intercept"),("r2","R squared"),("points","Fit points")),6):w.from_list(fi,[fit[fk]],lname=fl)
                     traces.append((w.lt_range(False)+"!(5,6)",c))
                     del w
                 gc.collect()
@@ -442,9 +456,9 @@ def export_xrd(p):
                     r,g,b=(int(c["color"][n:n+2],16) for n in (1,3,5))
                     safe(f"layer.plot{k}.color=color({r},{g},{b});","Curve color "+str(i))
                     safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -w "+str(round(500*max(.1,min(20,f["lineWidth"]))))+"; set rr -pf 0;}","Curve width "+str(i))
-                    entries.append((k,c["label"]))
+                    if c.get("role")!="fit":entries.append((k,c["label"]))
                     del plot
-                if len(traces)>1:
+                if len(traces)>1 and not (module=="DRS" and p.get("graphKind")=="tauc"):
                     if safe(f"layer -g 1 {len(traces)};","Group spectra"):
                         safe("{range rr=["+gn+"]1!1; set rr -gm 1;}","Independent group edit mode")
                         safe("layer.plot=1; set %C -gm 1;","Independent group fallback")
@@ -452,6 +466,9 @@ def export_xrd(p):
                             r,g,b=(int(c["color"][n:n+2],16) for n in (1,3,5))
                             safe(f"layer.plot{k}.color=color({r},{g},{b});","Restore individual color "+str(k))
                             safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -w "+str(round(500*max(.1,min(20,f["lineWidth"]))))+"; set rr -pf 0;}","Restore individual line style "+str(k))
+                if module=="DRS" and p.get("graphKind")=="tauc":
+                    for k,(_,c) in enumerate(traces,1):
+                        if c.get("role")=="fit":safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -d 1;}","Dashed fit "+str(k))
                 if not f["legend"]:entries=[]
                 geom=xrd_page_geometry(f.get("aspectRatio",f["displayRatio"]),f["font"],[s for _,s in entries],f["title"],ax)
                 for key,method in (("x",gl.set_xlim),("y",gl.set_ylim)):
@@ -521,7 +538,7 @@ def main():
         msg=read_message()
         if msg.get("type")=="ping":
             ready=importlib.util.find_spec("originpro") is not None
-            respond(ready,"PlotBench Connect 1.8 beta / XPS r26 / XRD r43 / FTIR r15; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
+            respond(ready,"PlotBench Connect 1.9 beta / XPS r26 / XRD r43 / FTIR r15 / DRS r16; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
         elif msg.get("type")=="export":
             respond(True,export(validate(msg["payload"])))
         else: raise ValueError("Unsupported request")

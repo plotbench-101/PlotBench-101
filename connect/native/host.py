@@ -69,7 +69,7 @@ def export_xps(p):
     import contextlib, gc, datetime
     from pathlib import Path
     report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/"last-xps-export-diagnostic.txt"
-    report=["PlotBench Connect 1.5 beta | XPS exporter r25",
+    report=["PlotBench Connect 1.6 beta | XPS exporter r26",
             "Diagnostic contains operation names and counts only; no spectra, sample names or filenames.",
             "UTC "+datetime.datetime.now(datetime.timezone.utc).isoformat(),
             f"Input: {len(p['curves'])} scientific curves, {sum(bool(c.get('fill')) for c in p['curves'])} fill references, {len(p['panels'])} panels."]
@@ -234,7 +234,10 @@ def export_xps(p):
                     font=bounded(panel.get("font"),6,36,14);axisfont=bounded(panel.get("axisFont"),6,36,16);legendfont=min(12,font)
                     # Legend gets its own page band; never expand the scientific Y range.
                     legendfont=min(10,font)
-                    legend_band=(len(legend)*1.65*legendfont+18)/28.35 if legend else 0
+                    legend_band=(len(legend)*1.35*legendfont+10)/28.35 if legend else 0
+                    region_band=(legendfont*1.5+5)/28.35
+                    bottom_margin=max(.85,(font*1.5+(axisfont*2.1 if ax["showTitle"] else 0)+14)/28.35)
+                    side_margin=max(.9,(axisfont*1.6+font*1.4+12)/28.35)
                     if not safe(f"layer.x.from={xlo:.12g}; layer.x.to={xhi:.12g}; layer.x.reverse={int(panel['reverse'])};","Binding energy direction"):
                         safe(f"layer.x.from={xhi if panel['reverse'] else xlo:.12g}; layer.x.to={xlo if panel['reverse'] else xhi:.12g};","Binding energy fallback")
                     safe(f"layer.y.from={ylo:.12g}; layer.y.to={yhi:.12g};","Intensity range")
@@ -254,8 +257,8 @@ def export_xps(p):
                     # Explicit page dimensions in printer dots, not layer units.
                     # Equal fractional margins on both dimensions preserve frame aspect.
                     # Avoid pfit2l, which can retain oversized printer/template dimensions.
-                    page_w=max(width/.82,(max((len(s) for _,s in legend),default=0)*.7*legendfont+55)/28.35/.82);page_h=height/.82+legend_band
-                    left=100*(page_w-width)/2/page_w; top=100*(legend_band+height*.06/.82)/page_h; layer_w=100*width/page_w; layer_h=100*height/page_h
+                    page_w=max(width+2*side_margin,(max((len(s) for _,s in legend),default=0)*.7*legendfont+55)/28.35+2*side_margin);page_h=height+legend_band+region_band+bottom_margin+.25
+                    left=100*(page_w-width)/2/page_w; top=100*(legend_band+region_band+.25)/page_h; layer_w=100*width/page_w; layer_h=100*height/page_h
                     graph.activate()
                     safe("page.kar=0; page.updatetoprinter=0;","Disable automatic page aspect/printer sizing")
                     safe(f"page.width=round(page.resx*{page_w/2.54:.12g}); page.height=round(page.resy*{page_h/2.54:.12g});","Explicit page dimensions")
@@ -290,7 +293,7 @@ def export_xps(p):
                             obj.set_int("attach",0)
                             obj.set_int("showframe",0)
                             obj.set_float("left",left/100*op.lt_float("page.width"))
-                            obj.set_float("top",.025*op.lt_float("page.height"))
+                            obj.set_float("top",.15/page_h*op.lt_float("page.height"))
                             try:obj.name="XPSKey"
                             except Exception:pass
                             actual=obj.text
@@ -312,7 +315,7 @@ def export_xps(p):
                                 except Exception:pass
                                 try:
                                     obj.set_float("left",left/100*op.lt_float("page.width"))
-                                    obj.set_float("top",.025*op.lt_float("page.height"))
+                                    obj.set_float("top",.15/page_h*op.lt_float("page.height"))
                                 except Exception as e:failed("Fallback key positioning",e)
                                 made=True
                                 note("OK Static sample key fallback")
@@ -320,14 +323,15 @@ def export_xps(p):
                         if made:counts["legends"]+=1
                         note(f"Panel {pn}: static sample-only legend entries={len(legend)}, creation={'reported OK' if made else 'failed'}.")
                     try:
-                        obj=gl.add_label(clean(panel.get("region",panel["title"])),xhi-.025*(xhi-xlo) if panel["reverse"] else xlo+.025*(xhi-xlo),yhi-.025*(yhi-ylo))
+                        obj=gl.add_label(clean(panel.get("region",panel["title"])))
                         if obj is not None:
-                            try:obj.set_float("fsize",legendfont)
-                            except Exception:pass
-                            try:obj.set_int("attach",2)
-                            except Exception:pass
-                        del obj
+                            obj.set_float("fsize",legendfont)
+                            obj.set_int("attach",0)
+                            obj.set_float("left",left/100*op.lt_float("page.width"))
+                            obj.set_float("top",(legend_band+.15)/page_h*op.lt_float("page.height"))
+                            del obj
                     except Exception as e:failed("Region label",e)
+                    note(f"Layout margins cm: legend={legend_band:.2f}, region={region_band:.2f}, bottom={bottom_margin:.2f}, side={side_margin:.2f}")
                     safe("doc -uw; page.zoomWhole=1;","Final graph refresh and whole-page view")
                     del gl,graph
                     gc.collect()
@@ -342,7 +346,7 @@ def export_xps(p):
             report_path.parent.mkdir(parents=True,exist_ok=True)
             report_path.write_text("\n".join(report)+"\n",encoding="utf-8")
         except OSError:pass
-    return (f"XPS r25: {counts['curves']} scientific curves + {counts['references']} fill references; "
+    return (f"XPS r26: {counts['curves']} scientific curves + {counts['references']} fill references; "
             f"{counts['fill_verified']}/{counts['fill_expected']} component fills verified; {counts['legends']} compact legends created. "
             f"{len(issues)} diagnostic warnings. Use Save XPS diagnostic report in the companion. "
             "Combined panel geometry and peak annotations remain unsupported.")
@@ -427,7 +431,7 @@ def main():
         msg=read_message()
         if msg.get("type")=="ping":
             ready=importlib.util.find_spec("originpro") is not None
-            respond(ready,"PlotBench Connect 1.5 beta / XPS r25; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
+            respond(ready,"PlotBench Connect 1.6 beta / XPS r26; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
         elif msg.get("type")=="export":
             respond(True,export(validate(msg["payload"])))
         else: raise ValueError("Unsupported request")

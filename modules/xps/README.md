@@ -1,3 +1,7 @@
+# XPS Studio r19
+
+Desktop AiSight v101 xps_origin_export.py adapted for web export: separate fill reference per component, plot-index LabTalk styling, fill-safe grouping and readback, logical static legend, graph frame in cm and fit-page-to-layer, reversed binding energy. Preserves web numerical offsets. Multi-panel layouts remain separate graphs; annotations and peak tables remain separate CSV. Windows/Origin testing pending.
+
 # XPS Studio
 
 Revision 18 adds Origin export through the existing PlotBench Connect v0.5.0 extension or updated portable Windows companion. The native host now supports XPS as well as XRD. Export includes source, processed (without display displacement), and displayed values for selected measured/fit/background/component/residual channels. Separate sample/region panels become separate graphs. Reversed binding energy, colors and numeric axes are mapped; fills, annotations, exact marker styling, and panel geometry are not reproduced. Peak table CSV remains available. No peak refitting or experimental file uploads. Maximum 50 displayed curves and two million XY pairs. Real Origin testing is pending.

@@ -1,3 +1,7 @@
+# XPS support (native host update)
+
+XPS revision 18 uses the same v0.5.0 browser extension protocol; no extension reupload needed. Download the updated Windows companion after its build completes. XPS graphs export by panel, with editable source/processed/display channels, reversed binding energy, colors and sample names. Exact fills and labels are not included. Real Origin integration testing pending.
+
 # v0.5.0 / XRD r41
 
 Extension presence is checked with a lightweight page handshake (1.5 s timeout) without launching the native host. The local portable connector is the default visible option and the native extension is optional. Native diagnostics are user initiated. Workbook long names use sample names and graph long names use the custom graph title or XRD - PlotBench. Origin still chooses internal short identifiers. Re-download the companion executables after a successful Windows build to obtain the naming fix. Upload v0.5.0 to the existing store draft; no new permissions.

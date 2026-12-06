@@ -1,3 +1,3 @@
 # XPS Studio
 
-Browser-local CasaXPS visualization preview. No peak refitting or experimental file uploads. Origin connectivity is deferred.
+Revision 18 adds Origin export through the existing PlotBench Connect v0.5.0 extension or updated portable Windows companion. The native host now supports XPS as well as XRD. Export includes source, processed (without display displacement), and displayed values for selected measured/fit/background/component/residual channels. Separate sample/region panels become separate graphs. Reversed binding energy, colors and numeric axes are mapped; fills, annotations, exact marker styling, and panel geometry are not reproduced. Peak table CSV remains available. No peak refitting or experimental file uploads. Maximum 50 displayed curves and two million XY pairs. Real Origin testing is pending.

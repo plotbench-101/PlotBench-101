@@ -58,7 +58,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.permitted() or self.path!="/status":
             self.reply(403,{"ok":False});return
-        self.reply(200,{"ok":True,"version":"1.0-beta","service":"PlotBench Connect"})
+        self.reply(200,{"ok":True,"version":"1.1-beta","modules":["XRD","XPS"],"service":"PlotBench Connect"})
     def do_POST(self):
         if not self.permitted() or self.headers.get("X-PlotBench-Request")!="1":
             self.reply(403,{"ok":False,"message":"Untrusted request."});return
@@ -75,7 +75,7 @@ class Handler(BaseHTTPRequestHandler):
             if len(raw)!=n:raise ValueError("Incomplete message.")
             data=json.loads(raw)
             if self.path=="/export":
-                if not isinstance(data,dict) or data.get("schema")!="plotbench.graph.v1" or data.get("module")!="XRD":raise ValueError("Unsupported data.")
+                if not isinstance(data,dict) or data.get("schema")!="plotbench.graph.v1" or data.get("module") not in ("XRD","XPS"):raise ValueError("Unsupported data.")
                 if not isinstance(data.get("curves"),list) or not 1<=len(data["curves"])<=50:raise ValueError("Invalid curves.")
             event=threading.Event()
             item={"path":self.path,"data":data,"event":event,"result":None,"cancel":False}
@@ -103,7 +103,7 @@ def main():
         status.set("Cannot start connector. Close another running copy or check the port: "+str(e))
         ttk.Button(frame,text="Close",command=app.destroy).pack(anchor="w",pady=12);app.mainloop();return
     threading.Thread(target=server.serve_forever,daemon=True).start()
-    status.set("Ready. Return to XRD Studio and click Check connection.")
+    status.set("Ready. Return to PlotBench and click Check connection.")
     active=[False]
     def finish(item,result):
         item["result"]=result;item["event"].set();active[0]=False
@@ -119,7 +119,7 @@ def main():
                     finish(item,{"ok":True,"token":TOKEN,"message":"Connected."} if ok else {"ok":False,"message":"Connection declined."})
                 else:
                     count=len(item["data"]["curves"])
-                    ok=messagebox.askyesno("Export to Origin",f"Create editable Origin worksheets and a graph from {count} XRD pattern(s)?",parent=app)
+                    ok=messagebox.askyesno("Export to Origin",f"Create editable Origin worksheets and a graph from {count} {item['data']['module']} curve(s)?",parent=app)
                     if not ok:finish(item,{"ok":False,"message":"Export cancelled."})
                     elif item["cancel"]:finish(item,{"ok":False,"message":"Request expired."})
                     else:

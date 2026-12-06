@@ -26,7 +26,95 @@ def label(x):
     if not isinstance(x,str) or len(x)>512 or any(ord(c)<32 for c in x):
         raise ValueError("Invalid label")
     return x
+def validate_xps(p):
+    curves=p.get("curves")
+    panels=p.get("panels")
+    if not isinstance(curves,list) or not 1<=len(curves)<=50: raise ValueError("Expected 1–50 XPS curves")
+    if not isinstance(panels,list) or not 1<=len(panels)<=50: raise ValueError("Invalid XPS panels")
+    total=0
+    for c in curves:
+        for k in ("name","label","sample","region","channel","source"): label(c[k])
+        if c["kind"] not in ("raw","envelope","background","components","residual"): raise ValueError("Invalid channel")
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}",c["color"]): raise ValueError("Invalid color")
+        if not 0<number(c["width"])<=20 or not 0<number(c["markerSize"])<=20: raise ValueError("Invalid style")
+        if not isinstance(c["markers"],bool): raise ValueError("Invalid marker flag")
+        for key in ("raw","processed","display"):
+            pts=c[key]
+            if not isinstance(pts,list) or len(pts)<2: raise ValueError("Empty XPS curve")
+            total+=len(pts)
+            if total>MAX_POINTS: raise ValueError("Package exceeds two million point pairs")
+            for pt in pts:
+                if not isinstance(pt,list) or len(pt)!=2: raise ValueError("Invalid XY pair")
+                number(pt[0])
+                if pt[1] is not None: number(pt[1])
+    seen=[]
+    for panel in panels:
+        label(panel["title"])
+        ids=panel["indices"]
+        if not isinstance(ids,list) or not ids or any(type(i) is not int or not 0<=i<len(curves) for i in ids): raise ValueError("Invalid panel indices")
+        seen.extend(ids)
+        if not isinstance(panel["reverse"],bool) or not isinstance(panel["grid"],bool): raise ValueError("Invalid panel flags")
+        for k in ("x","y"):
+            a=panel["axes"][k];label(a["title"])
+            if number(a["max"])<=number(a["min"]) or number(a["step"])<0: raise ValueError("Invalid axis range")
+            if not isinstance(a["showTitle"],bool): raise ValueError("Invalid title visibility")
+    if sorted(seen)!=list(range(len(curves))): raise ValueError("Each curve must belong to exactly one panel")
+    return p
+
+def export_xps(p):
+    import contextlib
+    warnings=["Panel grids are exported as separate editable graphs. Component fills, peak annotations and exact marker styling are not yet reproduced."]
+    with contextlib.redirect_stdout(sys.stderr):
+        import originpro as op
+        try:
+            op.set_show(True)
+            for panel in p["panels"]:
+                graph=op.new_graph(template="line",lname=panel["title"])
+                gl=graph[0]
+                groups={}
+                for idx in panel["indices"]:
+                    c=p["curves"][idx]
+                    key=(c["sample"],c["region"],c["source"])
+                    groups.setdefault(key,[]).append((idx,c))
+                locations={}
+                for key,items in groups.items():
+                    w=op.new_sheet("w",lname=key[0]+" - "+key[1])
+                    w.cols=6*len(items)
+                    for n,(idx,c) in enumerate(items):
+                        col=n*6
+                        for j,k in enumerate(("raw","processed","display")):
+                            xy=c[k]
+                            w.from_list(col+j*2,[v[0] for v in xy],lname=k.capitalize()+" binding energy (eV)",axis="X")
+                            w.from_list(col+j*2+1,[float("nan") if v[1] is None else v[1] for v in xy],lname=c["label"] if k=="display" else c["channel"]+" "+k,axis="Y")
+                        locations[idx]=(w,col)
+                for idx in panel["indices"]:
+                    c=p["curves"][idx];w,col=locations[idx]
+                    plot=gl.add_plot(w,colx=col+4,coly=col+5,type="s" if c["markers"] else "line")
+                    plot.color=c["color"]
+                    try:
+                        if c["markers"]: plot.symbol_size=c["markerSize"]
+                        else: plot.set_float("width",c["width"])
+                    except Exception: warnings.append("Some line or marker sizes may differ.")
+                gl.rescale()
+                for key,method in (("x",gl.set_xlim),("y",gl.set_ylim)):
+                    a=panel["axes"][key]
+                    lo,hi=a["min"],a["max"]
+                    if key=="x" and panel["reverse"]: lo,hi=hi,lo
+                    method(lo,hi,a["step"] or None)
+                    gl.axis(key).title=a["title"] if a["showTitle"] else ""
+                    try: gl.set_int(key+".showgrids",int(panel["grid"]))
+                    except Exception: pass
+                try:
+                    legend=gl.label("Legend")
+                    legend.text="\n".join(r"\l("+str(i)+") "+r"%("+str(i)+",@L)" for i in range(1,len(panel["indices"])+1))
+                except Exception: warnings.append("Legend formatting may differ.")
+                graph.activate()
+        finally:
+            op.detach()
+    return f"Created {len(p['panels'])} editable XPS graph(s) and associated worksheets. "+" ".join(dict.fromkeys(warnings))
+
 def validate(p):
+    if isinstance(p,dict) and p.get('schema')=='plotbench.graph.v1' and p.get('module')=='XPS': return validate_xps(p)
     if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module")!="XRD": raise ValueError("Unsupported graph schema")
     if p.get("layout") not in {"manual","auto","overlay","focus"}: raise ValueError("Unsupported plot layout")
     curves=p["curves"]
@@ -56,6 +144,7 @@ def validate(p):
         if not isinstance(f[k],bool): raise ValueError("Invalid figure setting")
     return p
 def export(p):
+    if p.get('module')=='XPS': return export_xps(p)
     # Reserve stdout for framed native messaging, including during third-party imports.
     import contextlib
     warnings=["Axis visibility, exact page geometry and title styling are not yet mapped in v0.1."]

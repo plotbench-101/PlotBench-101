@@ -353,7 +353,7 @@ def export_xps(p):
 
 def validate(p):
     if isinstance(p,dict) and p.get('schema')=='plotbench.graph.v1' and p.get('module')=='XPS': return validate_xps(p)
-    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module") not in ("XRD","FTIR","DRS","TGA"): raise ValueError("Unsupported graph schema")
+    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module") not in ("XRD","FTIR","DRS","TGA","MAGNETIC","PL","EMERSON","BET","XRF","DATAEXTRACT"): raise ValueError("Unsupported graph schema")
     if p.get("layout") not in {"manual","auto","overlay","focus"}: raise ValueError("Unsupported plot layout")
     curves=p["curves"]
     if not isinstance(curves,list) or not 1<=len(curves)<=50: raise ValueError("Expected 1–50 curves")
@@ -380,6 +380,7 @@ def validate(p):
                 if not 0<=fit["r2"]<=1 or not fit["lo"]<fit["hi"]:raise ValueError("Invalid fit metadata")
     for key in ("x","y"):
         a=p["axes"][key]
+        if a.get("log") is True and number(a["min"])<=0:raise ValueError("Log axis requires positive minimum")
         label(a["title"])
         if number(a["max"])<=number(a["min"]) or number(a["step"])<0: raise ValueError("Invalid axis range")
         for k in ("numbers","marks","showTitle","line"):
@@ -410,9 +411,9 @@ def export_xrd(p, session=None):
     """XPS r26 page/label method adapted to editable diffraction curves."""
     import contextlib, gc, datetime
     from pathlib import Path
-    module=p["module"];revision={"XRD":43,"FTIR":15,"DRS":18,"TGA":10}[module]
+    module=p["module"];revision={"XRD":43,"FTIR":15,"DRS":18,"TGA":11,"MAGNETIC":3,"PL":12,"EMERSON":8,"BET":5,"XRF":4,"DATAEXTRACT":10}[module]
     report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/f"last-{module.lower()}-export-diagnostic.txt"
-    report=[f"PlotBench Connect 2.1 beta | {module} r{revision}","No sample names or scientific data included.",datetime.datetime.now(datetime.timezone.utc).isoformat()]
+    report=[f"PlotBench Connect 2.2 beta | {module} r{revision}","No sample names or scientific data included.",datetime.datetime.now(datetime.timezone.utc).isoformat()]
     issues=set()
     def failed(what,e):
         issues.add(what);report.append("ERROR "+what+" ["+type(e).__name__+"]")
@@ -425,8 +426,8 @@ def export_xrd(p, session=None):
             try:
                 op.set_show(True)
                 shared_sheet=None; shared_col=0
-                if module in ("DRS","TGA") and p.get("combinedWorkbook") is True:
-                    shared_sheet=op.new_sheet("w",lname=(f["title"] or "DRS")+" (plotted data)")
+                if p.get("combinedWorkbook") is True:
+                    shared_sheet=op.new_sheet("w",lname=(f["title"] or module)+" (plotted data)")
                     shared_sheet.cols=sum(14 if "fit" in c else 6 for c in p["curves"])
                 for i,c in enumerate(p["curves"],1):
                     w=shared_sheet if shared_sheet is not None else op.new_sheet("w",lname=c["name"].strip() or module+" sample "+str(i))
@@ -434,7 +435,7 @@ def export_xrd(p, session=None):
                     if shared_sheet is None:w.cols=14 if module=="DRS" and "fit" in c else 6
                     for j,k in enumerate(("raw","processed","display")):
                         xy=c[k]
-                        w.from_list(col+j*2,[v[0] for v in xy],lname=(("Raw wavelength (nm)","Processed "+ax["x"]["title"],"Displayed "+ax["x"]["title"]) if module=="DRS" else ("Raw wavenumber","Processed wavenumber","Displayed wavenumber") if module=="FTIR" else ("Raw "+ax["x"]["title"],"Processed "+ax["x"]["title"],"Displayed "+ax["x"]["title"]) if module=="TGA" else ("Raw 2theta","Processed 2theta","Displayed X"))[j],axis="X")
+                        w.from_list(col+j*2,[v[0] for v in xy],lname=(("Raw wavelength (nm)","Processed "+ax["x"]["title"],"Displayed "+ax["x"]["title"]) if module=="DRS" else ("Raw wavenumber","Processed wavenumber","Displayed wavenumber") if module=="FTIR" else ("Raw "+ax["x"]["title"],"Processed "+ax["x"]["title"],"Displayed "+ax["x"]["title"]) if module=="TGA" else ("Raw 2theta","Processed 2theta","Displayed X") if module=="XRD" else ("Raw X","Processed X","Displayed "+ax["x"]["title"]))[j],axis="X")
                         w.from_list(col+j*2+1,[v[1] for v in xy],lname=(c["name"]+" raw",c["name"]+" processed",c["label"])[j],axis="Y")
                     if module=="DRS" and c.get("role")=="fit":
                         w.from_list(col,[v[0] for v in c["display"]],lname="Fit photon energy (eV)",axis="X")
@@ -447,8 +448,8 @@ def export_xrd(p, session=None):
                     del w
                 if shared_sheet is not None:del shared_sheet
                 gc.collect()
-                if module in ("DRS","TGA") and p.get("dataOnly") is True:
-                    return f"DRS r17: processed spectra workbook created ({len(traces)} samples)."
+                if p.get("dataOnly") is True:
+                    return f"{module} r{revision}: processed spectra workbook created ({len(traces)} samples)."
                 graph=op.new_graph(template="line",lname=f["title"].strip() or module+" - PlotBench")
                 gl=graph[0];graph.activate()
                 gn=graph.name
@@ -460,7 +461,7 @@ def export_xrd(p, session=None):
                     except Exception as e:failed(what,e);return False
                 entries=[]
                 for i,(rng,c) in enumerate(traces,1):
-                    plot=gl.add_plot(rng,type="l")
+                    plot=gl.add_plot(rng,type="s" if c.get("scatter") else "l")
                     if plot is None:raise RuntimeError("Cannot create diffraction curve")
                     try:k=plot.index()+1
                     except Exception:k=i
@@ -469,7 +470,7 @@ def export_xrd(p, session=None):
                     safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -w "+str(round(500*max(.1,min(20,f["lineWidth"]))))+"; set rr -pf 0;}","Curve width "+str(i))
                     if c.get("role")!="fit":entries.append((k,c["label"]))
                     del plot
-                if len(traces)>1 and not (module=="DRS" and p.get("graphKind")=="tauc"):
+                if len(traces)>1 and not (module=="DRS" and p.get("graphKind")=="tauc") and not any(c.get("role")=="fit" or c.get("dash") or c.get("scatter") for _,c in traces):
                     if safe(f"layer -g 1 {len(traces)};","Group spectra"):
                         safe("{range rr=["+gn+"]1!1; set rr -gm 1;}","Independent group edit mode")
                         safe("layer.plot=1; set %C -gm 1;","Independent group fallback")
@@ -477,12 +478,12 @@ def export_xrd(p, session=None):
                             r,g,b=(int(c["color"][n:n+2],16) for n in (1,3,5))
                             safe(f"layer.plot{k}.color=color({r},{g},{b});","Restore individual color "+str(k))
                             safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -w "+str(round(500*max(.1,min(20,f["lineWidth"]))))+"; set rr -pf 0;}","Restore individual line style "+str(k))
-                if module=="DRS" and p.get("graphKind")=="tauc":
+                if module!="XRD":
                     for k,(_,c) in enumerate(traces,1):
-                        if c.get("role")=="fit":safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -d 1;}","Dashed fit "+str(k))
-                if not f["legend"] or (module in ("DRS","TGA") and p.get("legendPosition")=="hidden"):entries=[]
+                        if c.get("role")=="fit" or c.get("dash"):safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -d 1;}","Dashed fit "+str(k))
+                if not f["legend"] or p.get("legendPosition")=="hidden":entries=[]
                 geom=xrd_page_geometry(f.get("aspectRatio",f["displayRatio"]),f["font"],[s for _,s in entries],f["title"],ax)
-                right_legend=module in ("DRS","TGA") and p.get("legendPosition")=="right" and bool(entries)
+                right_legend=p.get("legendPosition")=="right" and bool(entries)
                 if right_legend:
                     side=max(.9,(geom["font"]*3+12)/28.35)
                     legend_width=(max(len(s) for _,s in entries)*.7*geom["legendfont"]+55)/28.35
@@ -493,6 +494,8 @@ def export_xrd(p, session=None):
                     geom.update(page_w=pw,page_h=ph,left=100*side/pw,top=100*(heading+.25)/ph,layer_w=100*geom["width"]/pw,layer_h=100*geom["height"]/ph,band=0)
                 for key,method in (("x",gl.set_xlim),("y",gl.set_ylim)):
                     a=ax[key]
+                    if a.get("log"):
+                        safe(f"layer.{key}.type=2;","Logarithmic "+key+" axis")
                     method(a["min"],a["max"],a["step"] or None)
                     if key=="x" and f.get("reverse",False):safe("layer.x.reverse=1;","Reverse wavenumber axis")
                     for prop,v in (("showAxes",3 if a["line"] else 0),("showLabels",int(a["numbers"])),("ticks",5 if a["marks"] else 0),("label.pt",geom["font"]),("thickness",2)):
@@ -547,10 +550,10 @@ def export_xrd(p, session=None):
     return f"{module} r{revision}: {len(traces)} editable curves and worksheets; {len(issues)} diagnostic warnings. Peak and reference annotations not exported."
 
 def validate_batch(p):
-    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module") not in ("DRS","TGA"):
+    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module") not in ("DRS","TGA","MAGNETIC","PL","EMERSON","BET","XRF","DATAEXTRACT"):
         raise ValueError("Invalid batch")
     graphs=p.get("graphs")
-    if not isinstance(graphs,list) or not 1<=len(graphs)<=4:raise ValueError("Expected 1–4 graph packages")
+    if not isinstance(graphs,list) or len(graphs)>12 or not (graphs or p.get("tables")):raise ValueError("Expected up to 12 graph packages or data tables")
     total=0
     for g in graphs:
         if not isinstance(g,dict) or g.get("module")!=p["module"] or "graphs" in g:raise ValueError("Invalid graph member")
@@ -566,6 +569,21 @@ def validate_batch(p):
         for v in row[3:9]:
             if v is not None:number(v)
         if not isinstance(row[9],bool):raise ValueError("Invalid boundary flag")
+    tables=p.get("tables",[])
+    if not isinstance(tables,list) or len(tables)>50:raise ValueError("Invalid tables")
+    cells=0
+    for t in tables:
+        label(t["name"]); headers=t["headers"]; rows=t["rows"]
+        if not isinstance(headers,list) or not 1<=len(headers)<=100 or not isinstance(rows,list):raise ValueError("Invalid table dimensions")
+        for k in headers:label(k)
+        cells+=len(headers)*len(rows)
+        if cells>2*MAX_POINTS:raise ValueError("Table cell limit exceeded")
+        for row in rows:
+            if not isinstance(row,list) or len(row)!=len(headers):raise ValueError("Invalid table row")
+            for v in row:
+                if v is None or isinstance(v,bool):continue
+                if isinstance(v,str):label(v)
+                else:number(v)
     return p
 
 def export_batch(p):
@@ -590,13 +608,18 @@ def export_batch(p):
                 for i,header in enumerate(headers):
                     w.from_list(i,["" if r[i] is None else str(r[i]) if i==9 else r[i] for r in rows],lname=header)
                 del w
+            for t in p.get("tables",[]):
+                w=op.new_sheet("w",lname=t["name"]);w.cols=len(t["headers"])
+                for i,k in enumerate(t["headers"]):
+                    w.from_list(i,["" if r[i] is None else str(r[i]) if isinstance(r[i],bool) else r[i] for r in t["rows"]],lname=k)
+                del w
             if reports:
                 try:path.write_text("\n--- Next graph ---\n".join(reports),encoding="utf-8")
                 except OSError:pass
         except Exception as e:
             raise RuntimeError(f"Completed {done} of {len(p['graphs'])} export items in Origin; {e}") from e
         finally:op.detach()
-    return f"{p['module']}: completed {done} export items in one Origin session. "+("Analysis worksheet created. " if p.get("analysisRows") else "")+"Save the project in Origin when ready. "+" ".join(messages)
+    return f"{p['module']}: completed {done} export items in one Origin session. "+("Analysis worksheet created. " if p.get("analysisRows") else "")+"Tables: "+str(len(p.get("tables",[])))+". Save the project in Origin when ready. "+" ".join(messages)
 
 def export(p):
     if "graphs" in p:return export_batch(validate_batch(p))

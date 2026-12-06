@@ -58,7 +58,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.permitted() or self.path!="/status":
             self.reply(403,{"ok":False});return
-        self.reply(200,{"ok":True,"version":"2.1-beta","xpsExportRevision":26,"xrdExportRevision":43,"ftirExportRevision":15,"drsExportRevision":18,"tgaExportRevision":10,"modules":["XRD","XPS","FTIR","DRS","TGA"],"service":"PlotBench Connect"})
+        self.reply(200,{"ok":True,"version":"2.2-beta","xpsExportRevision":26,"xrdExportRevision":43,"ftirExportRevision":15,"drsExportRevision":18,"tgaExportRevision":11,"magneticExportRevision":3,"plExportRevision":12,"emersonExportRevision":8,"betExportRevision":5,"xrfExportRevision":4,"dataextractExportRevision":10,"modules":["XRD","XPS","FTIR","DRS","TGA","MAGNETIC","PL","EMERSON","BET","XRF","DATAEXTRACT"],"service":"PlotBench Connect"})
     def do_POST(self):
         if not self.permitted() or self.headers.get("X-PlotBench-Request")!="1":
             self.reply(403,{"ok":False,"message":"Untrusted request."});return
@@ -75,9 +75,9 @@ class Handler(BaseHTTPRequestHandler):
             if len(raw)!=n:raise ValueError("Incomplete message.")
             data=json.loads(raw)
             if self.path=="/export":
-                if not isinstance(data,dict) or data.get("schema")!="plotbench.graph.v1" or data.get("module") not in ("XRD","XPS","FTIR","DRS","TGA"):raise ValueError("Unsupported data.")
+                if not isinstance(data,dict) or data.get("schema")!="plotbench.graph.v1" or data.get("module") not in ("XRD","XPS","FTIR","DRS","TGA","MAGNETIC","PL","EMERSON","BET","XRF","DATAEXTRACT"):raise ValueError("Unsupported data.")
                 members=data.get("graphs",[data])
-                if not isinstance(members,list) or not 1<=len(members)<=4:raise ValueError("Invalid batch.")
+                if not isinstance(members,list) or len(members)>12 or not (members or data.get("tables")):raise ValueError("Invalid batch.")
                 for g in members:
                     if not isinstance(g,dict) or not isinstance(g.get("curves"),list) or not 1<=len(g["curves"])<=50:raise ValueError("Invalid curves.")
             event=threading.Event()
@@ -97,7 +97,7 @@ def main():
     except tk.TclError:pass
     frame=ttk.Frame(app,padding=24);frame.pack(fill="both",expand=True)
     ttk.Label(frame,text="PlotBench Connect",font=("Segoe UI",22,"bold")).pack(anchor="w")
-    ttk.Label(frame,text="Local Origin integration · 2.1 beta / XPS r26 / XRD r43 / FTIR r15 / DRS r18 / TGA r10").pack(anchor="w")
+    ttk.Label(frame,text="Local Origin integration · 2.2 beta / XPS r26 / XRD r43 / FTIR r15 / DRS r18 / TGA r11 + all analysis modules").pack(anchor="w")
     status=tk.StringVar(value="Starting local connection…")
     ttk.Label(frame,textvariable=status,wraplength=480).pack(anchor="w",pady=16)
     ttk.Label(frame,text="Keep this window open while exporting. Only the official PlotBench website is permitted; you can choose to approve exports once per session. Closing this window disconnects the browser.",wraplength=480).pack(anchor="w")

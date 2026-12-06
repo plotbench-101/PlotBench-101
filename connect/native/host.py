@@ -69,7 +69,7 @@ def export_xps(p):
     import contextlib, gc, datetime
     from pathlib import Path
     report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/"last-xps-export-diagnostic.txt"
-    report=["PlotBench Connect 1.4 beta | XPS exporter r24",
+    report=["PlotBench Connect 1.5 beta | XPS exporter r25",
             "Diagnostic contains operation names and counts only; no spectra, sample names or filenames.",
             "UTC "+datetime.datetime.now(datetime.timezone.utc).isoformat(),
             f"Input: {len(p['curves'])} scientific curves, {sum(bool(c.get('fill')) for c in p['curves'])} fill references, {len(p['panels'])} panels."]
@@ -280,25 +280,43 @@ def export_xps(p):
                     safe("label -r legend;","Remove automatic legend")
                     if legend:
                         lines=[r"\l("+str(i)+") "+clean(text) for i,text in legend]
-                        # label -p uses percentages of the layer frame; negative Y is
-                        # the dedicated page band above the frame, never over the data.
-                        ypos=-100*(legend_band-.15)/height
                         made=False
+                        obj=None
                         try:
-                            lt(f"label -p 2 {ypos:.8g} -n XPSKey placeholder;")
-                            obj=gl.label("XPSKey")
-                            if obj is None:raise RuntimeError("Missing static key")
-                            obj.text="\n".join(lines)
+                            # Create real text directly, not a LabTalk placeholder.
+                            obj=gl.add_label("\n".join(lines))
+                            if obj is None:raise RuntimeError("Origin returned no text object")
                             obj.set_float("fsize",legendfont)
-                            try:obj.set_int("showframe",0)
+                            obj.set_int("attach",0)
+                            obj.set_int("showframe",0)
+                            obj.set_float("left",left/100*op.lt_float("page.width"))
+                            obj.set_float("top",.025*op.lt_float("page.height"))
+                            try:obj.name="XPSKey"
                             except Exception:pass
+                            actual=obj.text
+                            if not actual or "placeholder" in actual:raise RuntimeError("Legend text readback failed")
                             made=True
-                            del obj
-                        except Exception as e:failed("Static sample legend creation",e)
-                        if not made:
-                            # No auto-generated legend fallback: keep the graph clean and
-                            # report the failure rather than risk covering scientific curves.
-                            safe("label -r XPSKey; label -r legend;","Remove incomplete legend")
+                            note("OK Static sample key created and positioned in page coordinates")
+                        except Exception as e:
+                            failed("Static sample legend creation",e)
+                            if obj is not None:
+                                try:obj.remove()
+                                except Exception:pass
+                            # Known working r22 API path. Keep the key editable even if
+                            # positioning by page coordinates is unavailable.
+                            try:
+                                obj=gl.add_label("\n".join(lines),xhi if panel["reverse"] else xlo,yhi)
+                                if obj is None:raise RuntimeError("No fallback label")
+                                obj.set_float("fsize",legendfont)
+                                try:obj.set_int("attach",0)
+                                except Exception:pass
+                                try:
+                                    obj.set_float("left",left/100*op.lt_float("page.width"))
+                                    obj.set_float("top",.025*op.lt_float("page.height"))
+                                except Exception as e:failed("Fallback key positioning",e)
+                                made=True
+                                note("OK Static sample key fallback")
+                            except Exception as e:failed("Static key fallback",e)
                         if made:counts["legends"]+=1
                         note(f"Panel {pn}: static sample-only legend entries={len(legend)}, creation={'reported OK' if made else 'failed'}.")
                     try:
@@ -324,7 +342,7 @@ def export_xps(p):
             report_path.parent.mkdir(parents=True,exist_ok=True)
             report_path.write_text("\n".join(report)+"\n",encoding="utf-8")
         except OSError:pass
-    return (f"XPS r24: {counts['curves']} scientific curves + {counts['references']} fill references; "
+    return (f"XPS r25: {counts['curves']} scientific curves + {counts['references']} fill references; "
             f"{counts['fill_verified']}/{counts['fill_expected']} component fills verified; {counts['legends']} compact legends created. "
             f"{len(issues)} diagnostic warnings. Use Save XPS diagnostic report in the companion. "
             "Combined panel geometry and peak annotations remain unsupported.")
@@ -409,7 +427,7 @@ def main():
         msg=read_message()
         if msg.get("type")=="ping":
             ready=importlib.util.find_spec("originpro") is not None
-            respond(ready,"PlotBench Connect 1.4 beta / XPS r24; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
+            respond(ready,"PlotBench Connect 1.5 beta / XPS r25; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
         elif msg.get("type")=="export":
             respond(True,export(validate(msg["payload"])))
         else: raise ValueError("Unsupported request")

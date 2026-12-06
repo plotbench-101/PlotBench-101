@@ -1,0 +1,3 @@
+/* Shared visual hierarchy; sample ordering affordance. */
+body[data-pb-module] fieldset>legend,body[data-pb-module] .tabs button{font-weight:650}
+.pbOrderGrip{cursor:grab;user-select:none;flex:none;padding:.15rem .25rem!important;min-width:1.3rem;opacity:.7}.pbOrderGrip:active{cursor:grabbing}.pbOrderTarget{outline:2px solid var(--pb-accent,#557ebd);outline-offset:-2px}.pbOrderDragging{opacity:.55}

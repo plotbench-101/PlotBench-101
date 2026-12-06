@@ -1,5 +1,7 @@
-# XRF Map Studio — revision 1
+# XRF Map Studio — revision 2
 
 Initial web port of the supplied desktop xrf_mapper.py and screenshot workflow. Reads mcagraph tab-separated motor/element count tables, not raw MCA spectra. Supports gross/net/background, approximate counting uncertainty and SNR, live-time/current normalization, detection-limit masking, smoothing, outlier replacement, ratios, rectangular ROIs, relative ROI reference, maps/profiles/histograms/RGB/correlation/comparison, CSV and PNG, local .pbproj files.
 
 Synthetic tests executed: parsing, missing-grid handling, background, normalization, ratio, finite statistics and ROI selection. Browser interaction and real-file parity are not yet verified. Gaussian edge treatment and palettes are approximations to the desktop implementation. Photo registration/overlay, independent per-scan channel selectors, contours, profile uncertainty bands, SVG/PDF/TIFF and bulk exports are pending. No user scan data or screenshots committed. Ratios are intensity indicators, not quantitative compositions.
+
+Revision 2: import parsing and numerical map processing run in a local Web Worker; processed maps are cached, with visible processing status. Run `node modules/xrf/selftest.js` for nine numerical assertions (executed successfully in a JavaScript runtime). Canvas rasterization, summary statistics and export formatting still run on the main thread. Real-file Python parity, browser interaction and large-map performance benchmarks remain pending.

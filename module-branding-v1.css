@@ -1,0 +1,8 @@
+/* Shared compact module branding; independent of analysis and UI controls. */
+body header>.brand.pbBrand,body header>#back.pbBrand{display:inline-flex!important;align-items:center;gap:6px;white-space:nowrap;flex:none;text-decoration:none}
+body header .pbBrand>img{display:block;width:1.55em;height:1.55em;flex:none;border-radius:4px;object-fit:contain}
+body header>.pbModuleTitle{display:inline-flex!important;align-items:center;gap:7px;min-width:0;line-height:1.2}
+body header .pbModuleIcon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:29px;height:29px;border-radius:6px;background:#f8f8f6;vertical-align:middle}
+body header .pbModuleIcon svg{display:block;width:25px;height:25px;flex:none}
+body header .pbModuleTitle small{white-space:nowrap}
+body header .pbBackMark{font-size:.85em;opacity:.8}

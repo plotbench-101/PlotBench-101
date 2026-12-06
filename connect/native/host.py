@@ -370,7 +370,8 @@ def validate(p):
                 if not isinstance(pt,list) or len(pt)!=2: raise ValueError("Invalid XY pair")
                 number(pt[0]);number(pt[1])
     if p["module"]=="DRS":
-        if p.get("graphKind") not in ("optical","tauc"):raise ValueError("Invalid DRS graph kind")
+        if p.get("legendPosition","above") not in ("above","right","hidden"):raise ValueError("Invalid legend position")
+        if p.get("graphKind") not in ("optical","tauc","original","km"):raise ValueError("Invalid DRS graph kind")
         for c in curves:
             if c.get("role","sample") not in ("sample","fit"):raise ValueError("Invalid curve role")
             if "fit" in c:
@@ -409,9 +410,9 @@ def export_xrd(p):
     """XPS r26 page/label method adapted to editable diffraction curves."""
     import contextlib, gc, datetime
     from pathlib import Path
-    module=p["module"];revision={"XRD":43,"FTIR":15,"DRS":16}[module]
+    module=p["module"];revision={"XRD":43,"FTIR":15,"DRS":17}[module]
     report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/f"last-{module.lower()}-export-diagnostic.txt"
-    report=[f"PlotBench Connect 1.9 beta | {module} r{revision}","No sample names or scientific data included.",datetime.datetime.now(datetime.timezone.utc).isoformat()]
+    report=[f"PlotBench Connect 2.0 beta | {module} r{revision}","No sample names or scientific data included.",datetime.datetime.now(datetime.timezone.utc).isoformat()]
     issues=set()
     def failed(what,e):
         issues.add(what);report.append("ERROR "+what+" ["+type(e).__name__+"]")
@@ -422,22 +423,31 @@ def export_xrd(p):
             import originpro as op
             try:
                 op.set_show(True)
+                shared_sheet=None; shared_col=0
+                if module=="DRS" and p.get("combinedWorkbook") is True:
+                    shared_sheet=op.new_sheet("w",lname=(f["title"] or "DRS")+" (plotted data)")
+                    shared_sheet.cols=sum(14 if "fit" in c else 6 for c in p["curves"])
                 for i,c in enumerate(p["curves"],1):
-                    w=op.new_sheet("w",lname=c["name"].strip() or module+" sample "+str(i))
-                    w.cols=6
+                    w=shared_sheet if shared_sheet is not None else op.new_sheet("w",lname=c["name"].strip() or module+" sample "+str(i))
+                    col=shared_col if shared_sheet is not None else 0
+                    if shared_sheet is None:w.cols=14 if module=="DRS" and "fit" in c else 6
                     for j,k in enumerate(("raw","processed","display")):
                         xy=c[k]
-                        w.from_list(j*2,[v[0] for v in xy],lname=(("Raw wavelength (nm)","Processed "+ax["x"]["title"],"Displayed "+ax["x"]["title"]) if module=="DRS" else ("Raw wavenumber","Processed wavenumber","Displayed wavenumber") if module=="FTIR" else ("Raw 2theta","Processed 2theta","Displayed X"))[j],axis="X")
-                        w.from_list(j*2+1,[v[1] for v in xy],lname=(c["name"]+" raw",c["name"]+" processed",c["label"])[j],axis="Y")
+                        w.from_list(col+j*2,[v[0] for v in xy],lname=(("Raw wavelength (nm)","Processed "+ax["x"]["title"],"Displayed "+ax["x"]["title"]) if module=="DRS" else ("Raw wavenumber","Processed wavenumber","Displayed wavenumber") if module=="FTIR" else ("Raw 2theta","Processed 2theta","Displayed X"))[j],axis="X")
+                        w.from_list(col+j*2+1,[v[1] for v in xy],lname=(c["name"]+" raw",c["name"]+" processed",c["label"])[j],axis="Y")
                     if module=="DRS" and c.get("role")=="fit":
-                        w.from_list(0,[v[0] for v in c["display"]],lname="Fit photon energy (eV)",axis="X")
-                        w.from_list(1,[v[1] for v in c["display"]],lname="Linear fit",axis="Y")
+                        w.from_list(col,[v[0] for v in c["display"]],lname="Fit photon energy (eV)",axis="X")
+                        w.from_list(col+1,[v[1] for v in c["display"]],lname="Linear fit",axis="Y")
                     if module=="DRS" and "fit" in c:
-                        fit=c["fit"];w.cols=14
-                        for fi,(fk,fl) in enumerate((("eg","Eg (eV)"),("model","Tauc exponent"),("lo","Fit start (eV)"),("hi","Fit end (eV)"),("m","Slope"),("b","Intercept"),("r2","R squared"),("points","Fit points")),6):w.from_list(fi,[fit[fk]],lname=fl)
-                    traces.append((w.lt_range(False)+"!(5,6)",c))
+                        fit=c["fit"]
+                        for fi,(fk,fl) in enumerate((("eg","Eg (eV)"),("model","Tauc exponent"),("lo","Fit start (eV)"),("hi","Fit end (eV)"),("m","Slope"),("b","Intercept"),("r2","R squared"),("points","Fit points")),6):w.from_list(col+fi,[fit[fk]],lname=c["name"]+" "+fl)
+                    traces.append((w.lt_range(False)+f"!({col+5},{col+6})",c))
+                    shared_col+=14 if "fit" in c else 6
                     del w
+                if shared_sheet is not None:del shared_sheet
                 gc.collect()
+                if module=="DRS" and p.get("dataOnly") is True:
+                    return f"DRS r17: processed spectra workbook created ({len(traces)} samples)."
                 graph=op.new_graph(template="line",lname=f["title"].strip() or module+" - PlotBench")
                 gl=graph[0];graph.activate()
                 gn=graph.name
@@ -469,8 +479,17 @@ def export_xrd(p):
                 if module=="DRS" and p.get("graphKind")=="tauc":
                     for k,(_,c) in enumerate(traces,1):
                         if c.get("role")=="fit":safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -d 1;}","Dashed fit "+str(k))
-                if not f["legend"]:entries=[]
+                if not f["legend"] or (module=="DRS" and p.get("legendPosition")=="hidden"):entries=[]
                 geom=xrd_page_geometry(f.get("aspectRatio",f["displayRatio"]),f["font"],[s for _,s in entries],f["title"],ax)
+                right_legend=module=="DRS" and p.get("legendPosition")=="right" and bool(entries)
+                if right_legend:
+                    side=max(.9,(geom["font"]*3+12)/28.35)
+                    legend_width=(max(len(s) for _,s in entries)*.7*geom["legendfont"]+55)/28.35
+                    legend_height=(len(entries)*1.35*geom["legendfont"]+10)/28.35
+                    heading=(geom["font"]*1.6+5)/28.35 if f["title"] else 0
+                    bottom=max(.85,(geom["font"]*1.5+(geom["font"]*2.1 if ax["x"]["showTitle"] else 0)+14)/28.35)
+                    pw=geom["width"]+2*side+legend_width;ph=max(geom["height"],legend_height)+heading+bottom+.25
+                    geom.update(page_w=pw,page_h=ph,left=100*side/pw,top=100*(heading+.25)/ph,layer_w=100*geom["width"]/pw,layer_h=100*geom["height"]/ph,band=0)
                 for key,method in (("x",gl.set_xlim),("y",gl.set_ylim)):
                     a=ax[key]
                     method(a["min"],a["max"],a["step"] or None)
@@ -490,17 +509,17 @@ def export_xrd(p):
                     except Exception as e:failed("Axis title "+key,e)
                 safe("page.legendupdatemode=2; page.legendshowhide=0;","Disable automatic legend updates")
                 safe("label -r legend;","Remove automatic legend")
-                def static_label(txt,y,font,name):
+                def static_label(txt,y,font,name,x=None):
                     obj=gl.add_label(txt)
                     if obj is None:raise RuntimeError("Missing label")
                     obj.set_float("fsize",font);obj.set_int("attach",0);obj.set_int("showframe",0)
-                    obj.set_float("left",geom["left"]/100*op.lt_float("page.width"))
+                    obj.set_float("left",(geom["left"]/100 if x is None else x/geom["page_w"])*op.lt_float("page.width"))
                     obj.set_float("top",y/geom["page_h"]*op.lt_float("page.height"))
                     try:obj.name=name
                     except Exception:pass
                     if not obj.text:raise RuntimeError("Empty label")
                 if entries:
-                    try:static_label("\n".join(r"\l("+str(i)+") "+clean(s) for i,s in entries),.15,geom["legendfont"],module+"Key")
+                    try:static_label("\n".join(r"\l("+str(i)+") "+clean(s) for i,s in entries),geom["top"]/100*geom["page_h"] if right_legend else .15,geom["legendfont"],module+"Key",(geom["left"]+geom["layer_w"])/100*geom["page_w"]+.35 if right_legend else None)
                     except Exception as e:failed("Static legend",e)
                 if f["title"]:
                     try:static_label(clean(f["title"]),geom["band"]+.15,geom["font"],module+"Title")
@@ -538,7 +557,7 @@ def main():
         msg=read_message()
         if msg.get("type")=="ping":
             ready=importlib.util.find_spec("originpro") is not None
-            respond(ready,"PlotBench Connect 1.9 beta / XPS r26 / XRD r43 / FTIR r15 / DRS r16; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
+            respond(ready,"PlotBench Connect 2.0 beta / XPS r26 / XRD r43 / FTIR r15 / DRS r17; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
         elif msg.get("type")=="export":
             respond(True,export(validate(msg["payload"])))
         else: raise ValueError("Unsupported request")

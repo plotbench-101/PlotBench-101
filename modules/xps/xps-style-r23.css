@@ -1,0 +1,14 @@
+/* XPS-only compact styling controls: keep each label and its value in the same card. */
+body[data-pb-module=xps] .xpsSecondary{display:block}
+body[data-pb-module=xps] .xpsCurveStyling{width:100%;min-width:0}
+body[data-pb-module=xps] .xpsStyleGroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15.5rem),1fr));gap:.65rem;align-items:start}
+body[data-pb-module=xps] .xpsStyleGroup{min-width:0;max-width:29rem;padding:.65rem .75rem;border:1px solid var(--pb-border);border-radius:.4rem;background:var(--pb-panel)}
+body[data-pb-module=xps] .xpsStyleGroup h4{font-size:.92rem;margin:0 0 .45rem;font-weight:650}
+body[data-pb-module=xps] .xpsStyleGroup label{display:grid;grid-template-columns:minmax(0,1fr) 4.5rem;gap:.45rem;align-items:center;margin:.45rem 0;justify-content:start}
+body[data-pb-module=xps] .xpsStyleGroup label:has(input[type=checkbox]){display:flex;justify-content:flex-start;gap:.4rem}
+body[data-pb-module=xps] .xpsStyleGroup label.curveSelect{display:flex;flex-direction:column;align-items:stretch;gap:.25rem}
+body[data-pb-module=xps] .xpsStyleGroup input[type=number]{width:100%;max-width:100%;min-width:0;font-variant-numeric:tabular-nums}
+body[data-pb-module=xps] .xpsStyleGroup label:has(#fillAlpha){grid-template-columns:minmax(0,1fr) auto}
+body[data-pb-module=xps] .xpsStyleGroup #fillAlpha{grid-column:1/-1;width:100%;max-width:100%;margin:0}
+body[data-pb-module=xps] .xpsStyleGroup #fillAlphaValue{font-variant-numeric:tabular-nums;text-align:right;font-weight:650}
+body[data-pb-module=xps] .xpsCurveStyling>small{display:block;margin-top:.5rem}

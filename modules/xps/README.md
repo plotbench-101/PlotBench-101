@@ -1,3 +1,7 @@
+# XPS r23
+
+Compact responsive curve styling groups with nearby numerical inputs and opacity percentage. All existing control IDs and values retained; native exporter r22 unchanged.
+
 # XPS r22
 
 Origin page dimensions are explicitly sized in printer dots, with a centered 82% frame (top margin 6%, bottom 12%) and the actual displayed plot frame aspect ratio. Page ratio and layer occupancy are checked in diagnostic report. Connector 1.3 beta required. Fill and legend routines unchanged.

@@ -1,3 +1,7 @@
+# v0.5.0 / XRD r41
+
+Extension presence is checked with a lightweight page handshake (1.5 s timeout) without launching the native host. The local portable connector is the default visible option and the native extension is optional. Native diagnostics are user initiated. Workbook long names use sample names and graph long names use the custom graph title or XRD - PlotBench. Origin still chooses internal short identifiers. Re-download the companion executables after a successful Windows build to obtain the naming fix. Upload v0.5.0 to the existing store draft; no new permissions.
+
 # Official Chrome onboarding
 
 The official extension ID is ikligglaefaeipkikmdcmeakinlidhfo. Version 0.4.0 adds a page-initiated native host check. Upload the new ZIP from the Windows workflow artifact to the existing store draft before submitting. Public setup download, demo data, reviewer instructions and privacy policy are linked from XRD Studio. The store listing is not yet approved. The local companion is retained as a fallback.

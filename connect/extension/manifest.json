@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PlotBench Connect",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Retrieve COD references and send editable PlotBench graphs to Origin.",
   "permissions": [
     "nativeMessaging"

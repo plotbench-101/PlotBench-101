@@ -25,3 +25,10 @@ window.addEventListener('message',async e=>{
  let r;try{r=await chrome.runtime.sendMessage({type:'ping'})}catch(err){r={ok:false,message:String(err.message||err)}}
  window.postMessage({type:'PB_CONNECT_CHECK_RESULT',id,ok:!!r?.ok,message:r?.message||'No native response.',extensionVersion:chrome.runtime.getManifest().version},location.origin)
 });
+
+// Lightweight presence handshake: no native process is started.
+window.addEventListener('message',e=>{
+ if(e.source!==window||e.origin!==location.origin||!location.pathname.startsWith('/PlotBench-101/')||e.data?.type!=='PB_CONNECT_HELLO')return;
+ const id=e.data.id;if(typeof id!=='string'||id.length>100)return;
+ window.postMessage({type:'PB_CONNECT_HELLO_RESULT',id,version:chrome.runtime.getManifest().version},location.origin)
+});

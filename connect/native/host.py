@@ -63,10 +63,10 @@ def export(p):
         import originpro as op
         try:
             op.set_show(True)
-            graph=op.new_graph(template="line")
+            graph=op.new_graph(template="line",lname=p["figure"]["title"].strip() or "XRD - PlotBench")
             gl=graph[0]
             for i,c in enumerate(p["curves"],1):
-                w=op.new_sheet("w",lname="PlotBench XRD "+str(i))
+                w=op.new_sheet("w",lname=c["name"].strip() or "XRD sample "+str(i))
                 w.cols=6
                 for j,k in enumerate(("raw","processed","display")):
                     xy=c[k]

@@ -1,0 +1,4 @@
+const E=require('./magnetic-core.js'),assert=require('node:assert/strict');
+const p=E.parse('[Header]\nINFO,Example,SAMPLE_MATERIAL\nINFO,10,SAMPLE_MASS\nINFO,,SAMPLE_MOLECULAR_WEIGHT\n[Data]\nComment,Temperature (K),Magnetic Field (Oe),Moment (emu),M. Std. Err. (emu)\n,100,500,0.001,0.00001','test.dat');
+assert.equal(p.rows[0][0],100);assert.equal(p.rows[0][1],500);assert.equal(p.rows[0][2],.001);assert.equal(p.mass,10);assert.equal(p.mw,0);assert.ok(Number.isNaN(E.compute(p)[0].mol));
+const s={...p,mw:200,low:20,high:300,rows:Array.from({length:200},(_,i)=>{let t=20+i*1.4;return [t,500,4/(t+30)*.01/200*500,0]})};for(const model of ['Curie-Weiss','Modified Curie-Weiss']){s.model=model;let f=E.fit(s);assert.ok(Math.abs(f.C-4)<1e-5);assert.ok(Math.abs(f.theta+30)<1e-4);}assert.equal(E.eligible(s),false);assert.equal(E.eligible({...s,rows:Array.from({length:100},(_,i)=>[20,-5000+i*100,1,0])}),true);console.log('PASS');

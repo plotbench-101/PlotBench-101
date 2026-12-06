@@ -3,7 +3,7 @@
 'use strict';
 function calibration(x,y,xlog=false,ylog=false){
  if(x.length!==2||y.length!==2)throw Error('Choose two points on each axis.');
- const all=[...x,...y];if(!all.every(p=>[p.px,p.py,p.value].every(Number.isFinite)))throw Error('Invalid calibration point.');
+ const all=[...x,...y];if(!all.every(p=>p&&[p.px,p.py,p.value].every(Number.isFinite)))throw Error('Invalid calibration point.');
  const [a,b]=x,[c,d]=y,dx=b.px-a.px,dy=b.py-a.py,ex=d.px-c.px,ey=d.py-c.py,det=dx*ey-dy*ex;
  if(Math.abs(det)<1e-8||Math.abs(det)/(Math.hypot(dx,dy)*Math.hypot(ex,ey))<.05)throw Error('Calibration axes are parallel or coincident.');
  const transform=(v,log)=>{if(log&&v<=0)throw Error('Logarithmic values must be positive.');return log?Math.log10(v):v;};

@@ -6,3 +6,8 @@ body header .pbModuleIcon{display:inline-flex;align-items:center;justify-content
 body header .pbModuleIcon svg{display:block;width:25px;height:25px;flex:none}
 body header .pbModuleTitle small{white-space:nowrap}
 body header .pbBackMark{font-size:.85em;opacity:.8}
+
+/* Header identity is fixed in CSS pixels, not rem/em or the module UI scale. */
+body header .pbBrand>img,body header #back.pbBrand>img{width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;max-width:30px!important;max-height:30px!important;flex:0 0 30px!important;box-sizing:border-box!important;transform:none!important}
+body header .pbModuleIcon{width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;max-width:30px!important;max-height:30px!important;flex:0 0 30px!important;box-sizing:border-box!important;padding:3px!important;line-height:0!important;transform:none!important}
+body header .pbModuleIcon>svg{width:24px!important;height:24px!important;min-width:24px!important;min-height:24px!important;max-width:24px!important;max-height:24px!important;flex:0 0 24px!important;box-sizing:border-box!important;transform:none!important}

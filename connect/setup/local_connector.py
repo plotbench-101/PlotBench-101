@@ -58,7 +58,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.permitted() or self.path!="/status":
             self.reply(403,{"ok":False});return
-        self.reply(200,{"ok":True,"version":"1.7-beta","xpsExportRevision":26,"xrdExportRevision":42,"modules":["XRD","XPS"],"service":"PlotBench Connect"})
+        self.reply(200,{"ok":True,"version":"1.8-beta","xpsExportRevision":26,"xrdExportRevision":43,"ftirExportRevision":15,"modules":["XRD","XPS","FTIR"],"service":"PlotBench Connect"})
     def do_POST(self):
         if not self.permitted() or self.headers.get("X-PlotBench-Request")!="1":
             self.reply(403,{"ok":False,"message":"Untrusted request."});return
@@ -75,7 +75,7 @@ class Handler(BaseHTTPRequestHandler):
             if len(raw)!=n:raise ValueError("Incomplete message.")
             data=json.loads(raw)
             if self.path=="/export":
-                if not isinstance(data,dict) or data.get("schema")!="plotbench.graph.v1" or data.get("module") not in ("XRD","XPS"):raise ValueError("Unsupported data.")
+                if not isinstance(data,dict) or data.get("schema")!="plotbench.graph.v1" or data.get("module") not in ("XRD","XPS","FTIR"):raise ValueError("Unsupported data.")
                 if not isinstance(data.get("curves"),list) or not 1<=len(data["curves"])<=50:raise ValueError("Invalid curves.")
             event=threading.Event()
             item={"path":self.path,"data":data,"event":event,"result":None,"cancel":False}
@@ -89,22 +89,24 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200,item["result"])
 
 def main():
-    app=tk.Tk();app.title("PlotBench Connect");app.geometry("590x470");app.minsize(540,370)
+    app=tk.Tk();app.title("PlotBench Connect");app.geometry("650x540");app.minsize(540,370)
     try:app.iconbitmap(str(ASSETS/"plotbench.ico"))
     except tk.TclError:pass
     frame=ttk.Frame(app,padding=24);frame.pack(fill="both",expand=True)
     ttk.Label(frame,text="PlotBench Connect",font=("Segoe UI",22,"bold")).pack(anchor="w")
-    ttk.Label(frame,text="Local Origin integration · 1.7 beta / XPS r26 / XRD r42").pack(anchor="w")
+    ttk.Label(frame,text="Local Origin integration · 1.8 beta / XPS r26 / XRD r43 / FTIR r15").pack(anchor="w")
     status=tk.StringVar(value="Starting local connection…")
     ttk.Label(frame,textvariable=status,wraplength=480).pack(anchor="w",pady=16)
-    ttk.Label(frame,text="Keep this window open while exporting. Only the official PlotBench website is permitted; you approve each export here. Closing this window disconnects the browser.",wraplength=480).pack(anchor="w")
+    ttk.Label(frame,text="Keep this window open while exporting. Only the official PlotBench website is permitted; you can choose to approve exports once per session. Closing this window disconnects the browser.",wraplength=480).pack(anchor="w")
     try:server=HTTPServer((HOST,PORT),Handler)
     except OSError as e:
         status.set("Cannot start connector. Close another running copy or check the port: "+str(e))
         ttk.Button(frame,text="Close",command=app.destroy).pack(anchor="w",pady=12);app.mainloop();return
     threading.Thread(target=server.serve_forever,daemon=True).start()
-    status.set("Ready · XPS r26 / XRD r42. Return to PlotBench and check connection.")
+    status.set("Ready · XPS r26 / XRD r43 / FTIR r15. Return to PlotBench and check connection.")
     active=[False]
+    skip_confirm=tk.BooleanVar(value=False)
+    ttk.Checkbutton(frame,text="Allow exports without asking again for this session",variable=skip_confirm).pack(anchor="w",pady=(8,0))
     def finish(item,result):
         item["result"]=result;item["event"].set();active[0]=False
         status.set(result.get("message","Connected. Ready to export."))
@@ -119,7 +121,7 @@ def main():
                     finish(item,{"ok":True,"token":TOKEN,"message":"Connected."} if ok else {"ok":False,"message":"Connection declined."})
                 else:
                     count=len(item["data"]["curves"])
-                    ok=messagebox.askyesno("Export to Origin",f"Create editable Origin worksheets and a graph from {count} {item['data']['module']} curve(s)?",parent=app)
+                    ok=skip_confirm.get() or messagebox.askyesno("Export to Origin",f"Create editable Origin worksheets and a graph from {count} {item['data']['module']} curve(s)?",parent=app)
                     if not ok:finish(item,{"ok":False,"message":"Export cancelled."})
                     elif item["cancel"]:finish(item,{"ok":False,"message":"Request expired."})
                     else:
@@ -150,6 +152,7 @@ def main():
             except OSError as e:messagebox.showerror("PlotBench Connect",str(e),parent=app)
     ttk.Button(frame,text="Save XPS diagnostic report",command=save_report).pack(anchor="w",pady=(8,0))
     ttk.Button(frame,text="Save XRD diagnostic report",command=lambda:save_report("XRD")).pack(anchor="w",pady=(4,0))
+    ttk.Button(frame,text="Save FTIR diagnostic report",command=lambda:save_report("FTIR")).pack(anchor="w",pady=(4,0))
     ttk.Button(frame,text="Disconnect and close",command=close).pack(anchor="w",pady=12)
     app.protocol("WM_DELETE_WINDOW",close);app.after(100,poll);app.mainloop()
     server.shutdown();server.server_close()

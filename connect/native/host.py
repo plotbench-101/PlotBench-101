@@ -353,7 +353,7 @@ def export_xps(p):
 
 def validate(p):
     if isinstance(p,dict) and p.get('schema')=='plotbench.graph.v1' and p.get('module')=='XPS': return validate_xps(p)
-    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module")!="XRD": raise ValueError("Unsupported graph schema")
+    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module") not in ("XRD","FTIR"): raise ValueError("Unsupported graph schema")
     if p.get("layout") not in {"manual","auto","overlay","focus"}: raise ValueError("Unsupported plot layout")
     curves=p["curves"]
     if not isinstance(curves,list) or not 1<=len(curves)<=50: raise ValueError("Expected 1–50 curves")
@@ -376,6 +376,7 @@ def validate(p):
         for k in ("numbers","marks","showTitle","line"):
             if not isinstance(a[k],bool): raise ValueError("Invalid visibility")
     f=p["figure"];label(f["title"])
+    if "reverse" in f and not isinstance(f["reverse"],bool):raise ValueError("Invalid axis direction")
     if "aspectRatio" in f and not .1<=number(f["aspectRatio"])<=10:raise ValueError("Invalid frame aspect")
     for k in ("width","height","displayRatio","font","lineWidth"):
         if not 0<number(f[k])<=10000: raise ValueError("Invalid figure setting")
@@ -400,8 +401,9 @@ def export_xrd(p):
     """XPS r26 page/label method adapted to editable diffraction curves."""
     import contextlib, gc, datetime
     from pathlib import Path
-    report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/"last-xrd-export-diagnostic.txt"
-    report=["PlotBench Connect 1.7 beta | XRD r42","No sample names or scientific data included.",datetime.datetime.now(datetime.timezone.utc).isoformat()]
+    module=p["module"];revision=43 if module=="XRD" else 15
+    report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/f"last-{module.lower()}-export-diagnostic.txt"
+    report=[f"PlotBench Connect 1.8 beta | {module} r{revision}","No sample names or scientific data included.",datetime.datetime.now(datetime.timezone.utc).isoformat()]
     issues=set()
     def failed(what,e):
         issues.add(what);report.append("ERROR "+what+" ["+type(e).__name__+"]")
@@ -413,16 +415,16 @@ def export_xrd(p):
             try:
                 op.set_show(True)
                 for i,c in enumerate(p["curves"],1):
-                    w=op.new_sheet("w",lname=c["name"].strip() or "XRD sample "+str(i))
+                    w=op.new_sheet("w",lname=c["name"].strip() or module+" sample "+str(i))
                     w.cols=6
                     for j,k in enumerate(("raw","processed","display")):
                         xy=c[k]
-                        w.from_list(j*2,[v[0] for v in xy],lname=("Raw 2theta","Processed 2theta","Displayed X")[j],axis="X")
+                        w.from_list(j*2,[v[0] for v in xy],lname=(("Raw wavenumber","Processed wavenumber","Displayed wavenumber") if module=="FTIR" else ("Raw 2theta","Processed 2theta","Displayed X"))[j],axis="X")
                         w.from_list(j*2+1,[v[1] for v in xy],lname=(c["name"]+" raw",c["name"]+" processed",c["label"])[j],axis="Y")
                     traces.append((w.lt_range(False)+"!(5,6)",c))
                     del w
                 gc.collect()
-                graph=op.new_graph(template="line",lname=f["title"].strip() or "XRD - PlotBench")
+                graph=op.new_graph(template="line",lname=f["title"].strip() or module+" - PlotBench")
                 gl=graph[0];graph.activate()
                 gn=graph.name
                 if not re.fullmatch(r"[A-Za-z0-9_]+",gn):raise ValueError("Unexpected graph identifier")
@@ -442,11 +444,20 @@ def export_xrd(p):
                     safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -w "+str(round(500*max(.1,min(20,f["lineWidth"]))))+"; set rr -pf 0;}","Curve width "+str(i))
                     entries.append((k,c["label"]))
                     del plot
+                if len(traces)>1:
+                    if safe(f"layer -g 1 {len(traces)};","Group spectra"):
+                        safe("{range rr=["+gn+"]1!1; set rr -gm 1;}","Independent group edit mode")
+                        safe("layer.plot=1; set %C -gm 1;","Independent group fallback")
+                        for k,(_,c) in enumerate(traces,1):
+                            r,g,b=(int(c["color"][n:n+2],16) for n in (1,3,5))
+                            safe(f"layer.plot{k}.color=color({r},{g},{b});","Restore individual color "+str(k))
+                            safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -w "+str(round(500*max(.1,min(20,f["lineWidth"]))))+"; set rr -pf 0;}","Restore individual line style "+str(k))
                 if not f["legend"]:entries=[]
                 geom=xrd_page_geometry(f.get("aspectRatio",f["displayRatio"]),f["font"],[s for _,s in entries],f["title"],ax)
                 for key,method in (("x",gl.set_xlim),("y",gl.set_ylim)):
                     a=ax[key]
                     method(a["min"],a["max"],a["step"] or None)
+                    if key=="x" and f.get("reverse",False):safe("layer.x.reverse=1;","Reverse wavenumber axis")
                     for prop,v in (("showAxes",3 if a["line"] else 0),("showLabels",int(a["numbers"])),("ticks",5 if a["marks"] else 0),("label.pt",geom["font"]),("thickness",2)):
                         safe(f"layer.{key}.{prop}={v:g};",key+" "+prop)
                     try:gl.set_int(key+".showgrids",int(f["grid"]))
@@ -472,10 +483,10 @@ def export_xrd(p):
                     except Exception:pass
                     if not obj.text:raise RuntimeError("Empty label")
                 if entries:
-                    try:static_label("\n".join(r"\l("+str(i)+") "+clean(s) for i,s in entries),.15,geom["legendfont"],"XRDKey")
+                    try:static_label("\n".join(r"\l("+str(i)+") "+clean(s) for i,s in entries),.15,geom["legendfont"],module+"Key")
                     except Exception as e:failed("Static legend",e)
                 if f["title"]:
-                    try:static_label(clean(f["title"]),geom["band"]+.15,geom["font"],"XRDTitle")
+                    try:static_label(clean(f["title"]),geom["band"]+.15,geom["font"],module+"Title")
                     except Exception as e:failed("Graph title",e)
                 try:
                     lt("pbpw=page.width/page.resx; pbph=page.height/page.resy; pblw=layer.width; pblh=layer.height;")
@@ -495,7 +506,7 @@ def export_xrd(p):
             report_path.parent.mkdir(parents=True,exist_ok=True)
             report_path.write_text("\n".join(report)+"\n",encoding="utf-8")
         except OSError:pass
-    return f"XRD r42: {len(traces)} editable curves and worksheets; {len(issues)} diagnostic warnings. Peak and phase annotations not exported."
+    return f"{module} r{revision}: {len(traces)} editable curves and worksheets; {len(issues)} diagnostic warnings. Peak and reference annotations not exported."
 
 def export(p):
     if p.get("module")=="XPS":return export_xps(p)
@@ -510,7 +521,7 @@ def main():
         msg=read_message()
         if msg.get("type")=="ping":
             ready=importlib.util.find_spec("originpro") is not None
-            respond(ready,"PlotBench Connect 1.7 beta / XPS r26 / XRD r42; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
+            respond(ready,"PlotBench Connect 1.8 beta / XPS r26 / XRD r43 / FTIR r15; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
         elif msg.get("type")=="export":
             respond(True,export(validate(msg["payload"])))
         else: raise ValueError("Unsupported request")

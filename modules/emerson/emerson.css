@@ -1,0 +1,176 @@
+body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}header{padding:9px 16px;flex-shrink:0}.toolbar,.tools,.buttons,.tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.toolbar{padding:8px 14px;border-bottom:1px solid var(--pb-border)}.toolbar a{color:var(--pb-ink);padding:5px}.workspace{width:100%;max-width:none;flex:1;min-height:0;margin:0;padding:10px;display:grid;grid-template-columns:minmax(265px,23%) minmax(0,1fr);gap:10px}aside{background:var(--pb-panel);border:1px solid var(--pb-border);border-radius:8px;overflow:auto;min-width:0;padding:9px}.tabs{position:sticky;top:0;background:var(--pb-panel);z-index:2;padding:4px 0}.tabs button{flex:1;padding:7px 4px;font-size:12px}.active{background:var(--pb-accent);color:var(--pb-accent-ink)}.plotarea{min-width:0;min-height:0;display:flex;flex-direction:column;gap:8px}.graph{flex:1;min-height:220px;display:flex;flex-direction:column;background:white;border-radius:7px;border:1px solid var(--pb-border);overflow:hidden}.graph canvas{width:100%;height:0;flex:1;min-height:0;touch-action:none;display:block}.tools{padding:5px;background:var(--pb-panel);border-top:1px solid var(--pb-border)}.tools button{padding:4px 9px}.tools span{font-size:11px}.controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;overflow:auto;max-height:43%}fieldset,.panel{min-width:0;border:1px solid var(--pb-border);border-radius:7px;padding:8px;background:var(--pb-panel);margin:0 0 8px}legend,h3{font-weight:650;font-size:14px}h3{margin:0 0 8px}label{font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:5px;margin:5px 0}label input[type=range]{width:45%;min-width:30px}output{min-width:30px;font-size:11px}.range{display:flex;gap:5px}.range label{display:block;flex:1;min-width:0}input,select{min-width:0;border:1px solid var(--pb-border);border-radius:4px;background:var(--pb-control);color:var(--pb-ink);padding:4px;font:inherit}input[type=number]{width:85px;max-width:100%}.range input{width:100%}.checks{display:grid;grid-template-columns:1fr 1fr}.checks label{justify-content:flex-start}.panel p{font-size:12px;line-height:1.45}.panel button{margin:3px 0;font-size:12px}.panel input[type=text]{width:100%}footer{padding:6px 12px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}dialog#modal{width:min(840px,95vw);max-height:85vh;overflow:auto}table{border-collapse:collapse;width:100%;font-size:12px}th,td{text-align:left;padding:5px;border-bottom:1px solid var(--pb-border)}td input[type=text]{width:100%;min-width:75px}td button{padding:4px}#side select{max-width:100%}@media(max-width:850px){body{height:auto;overflow:auto}.workspace{grid-template-columns:1fr}.graph{height:450px;flex:none}.controls{max-height:none;grid-template-columns:1fr}.tabs{position:static}}
+.plotBody{display:flex;flex:1;min-height:0;min-width:0;overflow:hidden}.graph .plotBody canvas{height:100%;width:0;flex:1;min-width:0;min-height:0}#plotLegend{flex:0 0 clamp(130px,26%,310px);max-width:40%;overflow:auto;align-self:stretch;border-left:1px solid #ddd;background:#fff;color:#222;padding:10px 8px;scrollbar-width:thin}#plotLegend[hidden]{display:none}.legendItem{display:flex;gap:7px;align-items:flex-start;font-size:12px;line-height:1.35;margin:0 0 7px}.legendItem i,.sampleRow i{width:15px;height:3px;flex:none;margin-top:7px}.legendItem span{overflow-wrap:anywhere;min-width:0}.sampleHint{font-size:11px!important;color:var(--pb-muted);margin:7px 0!important}#sampleList{max-height:285px;min-height:38px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--pb-border);border-radius:5px;padding:3px}.sampleRow{display:flex;align-items:center;gap:4px;padding:2px;border-radius:4px}.sampleRow.selected{background:var(--pb-accent);color:var(--pb-accent-ink)}.sampleRow input{flex:none;margin:0 2px;accent-color:var(--pb-accent)}.sampleRow i{margin:0;width:10px}.sampleRow button{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;background:transparent;border:0;color:inherit;padding:5px;margin:0}.groupBox{margin-top:9px;border-top:1px solid var(--pb-border);padding-top:9px}.groupRow{display:flex;align-items:center;gap:5px;margin:4px 0}.groupRow span{flex:1;min-width:0;overflow-wrap:anywhere;font-size:12px}.groupRow button{padding:3px 6px}#pickedCount{font-size:11px}.sampleRow input:focus-visible{outline:2px solid var(--pb-ink)}
+
+.plotColumn{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}#plotScroll{flex:1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}.graph #plotScroll canvas{display:block;width:100%;height:auto;flex:none;min-height:0}#fixedAxis{height:36px;flex:none;position:relative;background:#fff;color:#222;border-top:1px solid #ccc;font:11px Arial}#fixedAxis[hidden],#rowOptions[hidden]{display:none}#fixedAxis span{position:absolute;top:3px;transform:translateX(-50%)}#fixedAxis small{position:absolute;bottom:2px;left:50%;transform:translateX(-50%)}.layoutbar{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:5px 8px;background:var(--pb-panel);border:1px solid var(--pb-border);border-radius:7px;flex:none}.layoutbar label{justify-content:flex-start;gap:5px;margin:2px 0}.layoutbar label input[type=range]{width:75px}.layoutbar #rowOptions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.layoutbar button{font-size:11px;padding:4px 7px}.layoutbar small{font-size:11px;flex-basis:100%;color:var(--pb-muted)}.layoutbar output{min-width:33px}.layoutbar select{max-width:180px}.controls{max-height:39%}
+
+.layoutbar label,.layoutbar select,.layoutbar button,.layoutbar output{font-size:14px}.layoutbar small{font-size:12px}.layoutbar #rowOptions{gap:6px 10px}.layoutbar input[type=checkbox]{width:15px;height:15px}.scrollTip{font-size:12px;color:var(--pb-muted);white-space:normal}.sampleRow button.dragGrip{flex:0 0 23px;width:23px;padding:2px;text-align:center;font-size:19px;line-height:1.2;cursor:grab;color:inherit;touch-action:none}.sampleRow button.dragGrip:active{cursor:grabbing}.sampleRow.dragging{opacity:.45}.sampleRow.dropBefore{box-shadow:inset 0 3px 0 var(--pb-accent)}.sampleRow.dropAfter{box-shadow:inset 0 -3px 0 var(--pb-accent)}.sampleRow button.dragGrip:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+
+.tools span{font-size:14px;line-height:1.4}.tools button{font-size:14px}.sampleRow .inlineSampleName{flex:1;min-width:0;width:0!important;font-size:13px;padding:4px 5px;color:var(--pb-ink);background:var(--pb-control);border:1px solid var(--pb-accent);border-radius:4px}.sampleRow .sampleNameButton{font-size:13px;cursor:text}.sampleHint{line-height:1.45}
+
+.sampleGhost{position:fixed!important;z-index:10000;pointer-events:none;display:flex;align-items:center;gap:4px;padding:2px;border-radius:6px;border:1px solid var(--pb-accent);background:var(--pb-panel);color:var(--pb-ink);box-shadow:0 6px 20px #0004;opacity:.97;overflow:hidden}.sampleGhost.selected{background:var(--pb-accent);color:var(--pb-accent-ink)}.sampleGhost button{font:13px system-ui;margin:0}.samplePlaceholder{border:2px dashed var(--pb-accent);border-radius:5px;background:color-mix(in srgb,var(--pb-accent) 13%,transparent);box-sizing:border-box}.sampleDragging{cursor:grabbing;user-select:none}.sampleGhost .dragGrip{cursor:grabbing}.sampleRow .dragGrip{touch-action:none}
+
+.liftedSampleCard{position:fixed;z-index:2147483647;pointer-events:none;display:flex;align-items:center;gap:9px;padding:8px 12px;border:2px solid var(--pb-accent);border-radius:8px;background:var(--pb-control);color:var(--pb-ink);box-shadow:0 12px 30px rgba(0,0,0,.4),0 3px 8px rgba(0,0,0,.25);font:600 14px/1.35 system-ui;transform:rotate(-.7deg);opacity:1}.liftedGrip{font-size:21px;color:var(--pb-accent);flex:none}.liftedSwatch{width:17px;height:4px;flex:none}.liftedName{flex:1;min-width:0;overflow-wrap:anywhere}.liftedSlot{border:2px dashed var(--pb-accent);border-radius:5px;background:color-mix(in srgb,var(--pb-accent) 15%,transparent);box-sizing:border-box}.dragInProgress,.dragInProgress *{cursor:grabbing!important;user-select:none!important}
+
+.graph canvas.panning{cursor:grabbing!important}.graph canvas{overscroll-behavior:contain}.tools span{flex:1;min-width:220px;line-height:1.45}
+
+/* Translucent lifted card: only the surface is transparent, not the label. */
+.liftedSampleCard{background:color-mix(in srgb,var(--pb-control) 50%,transparent);border:1.5px solid color-mix(in srgb,var(--pb-accent) 82%,transparent);box-shadow:0 6px 16px rgba(0,0,0,.20),0 2px 5px rgba(0,0,0,.12);backdrop-filter:none;opacity:1}.liftedName{font-weight:650;text-shadow:0 0 2px var(--pb-control),0 0 4px var(--pb-control)}
+
+#plotLegend .legendItem{display:flex;width:100%;text-align:left;background:transparent;color:#222;border:1px solid transparent;border-radius:5px;padding:5px 4px;cursor:pointer;margin:0 0 3px;white-space:normal}#plotLegend .legendItem:hover{background:#edf2f8}#plotLegend .legendItem.selected{background:#dce7f7;border-color:#557ebd;font-weight:650}#plotLegend .legendItem.selected i{height:5px}#plotLegend .legendItem span{flex:1;overflow-wrap:anywhere}
+
+#fixedAxis small{font-size:inherit;white-space:nowrap}#fixedAxis{cursor:pointer}#fixedAxis span{top:3px}#fixedAxis small{bottom:3px}
+
+.editableSwatch{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 23px;width:23px;height:24px;cursor:pointer;border-radius:4px;position:relative;margin:0!important;background:transparent!important}.editableSwatch::after{content:'';display:block;width:17px;height:4px;background:var(--sample-color);border-radius:1px}.editableSwatch:hover{outline:1px solid var(--pb-accent);background:rgba(85,126,189,.12)!important}.sampleRow .editableSwatch{flex-basis:19px;width:19px}.sampleRow .editableSwatch::after{width:13px}.legendItem .legendNameButton{flex:1;min-width:0;background:transparent;border:0;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:0;color:inherit;font:inherit;cursor:pointer}.legendItem .inlineLegendName{flex:1;width:0;min-width:0;font:inherit;padding:3px;border:1px solid var(--pb-accent);border-radius:4px;background:var(--pb-control);color:var(--pb-ink)}#plotLegend .legendItem{align-items:center;cursor:default}.legendToggle{justify-content:flex-start!important;gap:7px}.colorEditor{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.colorEditor input[type=color]{width:90px;height:54px;padding:3px;cursor:pointer}.colorEditor input[type=text]{width:110px}
+
+.axisContextMenu{position:fixed;z-index:10001;background:var(--pb-panel);color:var(--pb-ink);border:1px solid var(--pb-accent);border-radius:7px;box-shadow:0 6px 20px #0003;padding:6px;min-width:220px;max-width:95vw}.axisContextMenu strong{display:block;padding:6px 9px}.axisContextMenu button{display:block;width:100%;text-align:left;background:transparent;border:0;padding:7px 9px;border-radius:4px}.axisContextMenu button:hover{background:var(--pb-accent);color:var(--pb-accent-ink)}.axisCheck{justify-content:flex-start!important;gap:8px}.fixedTick{position:absolute;top:0;width:1px;height:5px;background:#333}.legendOption{display:flex;align-items:center;gap:8px}.legendOption .legendToggle{font-size:15px;font-weight:600;flex:1}.helpDot{border-radius:50%;width:23px;height:23px;flex:none;padding:0!important;font-size:15px;font-weight:700}.sampleHint{font-size:14px!important;line-height:1.45!important}.panel label,.groupRow span{font-size:14px}.sampleRow .sampleNameButton{font-size:14px}.sampleHint[hidden]{display:none!important}
+
+/* Revision 18: a single rem-based UI scale, independent of plot canvas typography.
+   Default 110% = 16.5px base. Header and controls reflow instead of enlarging the page with CSS zoom. */
+:root{font-size:16.5px;--pb-ui-scale:1.1}
+body{font-size:1rem}
+header{gap:.65rem;padding:.45rem .8rem}
+header .brand{font-size:1.35rem}
+header>strong{font-size:1.05rem}
+header>span{font-size:.82rem;flex:1;min-width:0}
+.uiScaleControl{margin-left:auto;display:flex;align-items:center;gap:.3rem;flex:none}
+.uiScaleControl label{display:flex;align-items:center;gap:.45rem;white-space:nowrap;margin:0;font-size:.95rem;color:inherit}
+.uiScaleControl input[type=range]{width:6.4rem;min-width:3.5rem;padding:0;cursor:pointer}
+.uiScaleControl output{font-size:.9rem;min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums;color:inherit}
+.uiScaleControl button{font-size:1.02rem;padding:.18rem .42rem}
+button,input,select,textarea{font-family:inherit;font-size:1rem}
+button{padding:.37rem .65rem}
+input,select{padding:.26rem .35rem}
+input[type=number]{width:5.7rem}
+input[type=checkbox]{width:.94rem;height:.94rem;flex:none;accent-color:var(--pb-accent)}
+.toolbar,.tools,.buttons,.tabs{gap:.36rem}
+.toolbar{padding:.4rem .7rem}
+.toolbar a{padding:.25rem;font-size:.95rem}
+.workspace{padding:.5rem;gap:.5rem;grid-template-columns:minmax(16rem,23%) minmax(0,1fr)}
+aside{padding:.48rem;min-width:0}
+.tabs{padding:.23rem 0}
+.tabs button{font-size:.9rem;padding:.4rem .18rem;min-width:0}
+.plotarea{gap:.42rem;overflow:auto;overscroll-behavior:contain}
+.graph{min-height:220px;flex:1 0 220px}
+.tools{padding:.27rem;gap:.3rem}
+.tools button{font-size:.9rem;padding:.24rem .47rem}
+.tools span{font-size:.84rem;min-width:min(100%,12rem);line-height:1.4}
+.layoutbar{padding:.32rem .45rem;gap:.3rem .6rem}
+.layoutbar label,.layoutbar select,.layoutbar button,.layoutbar output{font-size:.92rem}
+.layoutbar label{gap:.28rem;margin:.13rem 0}
+.layoutbar label input[type=range]{width:4.7rem}
+.layoutbar select{max-width:12rem}
+.layoutbar input[type=checkbox]{width:.94rem;height:.94rem}
+.layoutbar #rowOptions{gap:.3rem .55rem}
+.layoutbar button{padding:.25rem .4rem}
+.layoutbar small,.scrollTip{font-size:.82rem;line-height:1.35}
+.layoutbar output{min-width:2.1rem}
+.controls{grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.42rem;flex:0 1 auto;min-height:6rem;max-height:43%;align-content:start;overflow:auto}
+fieldset,.panel{padding:.52rem;margin:0 0 .45rem;min-width:0}
+legend,h3{font-size:1rem;font-weight:650}
+h3{margin:0 0 .45rem}
+label{font-size:.96rem;gap:.34rem;margin:.34rem 0;line-height:1.35}
+label input[type=range]{width:42%;min-width:2rem;flex-shrink:1}
+output{font-size:.92rem;min-width:2rem;font-variant-numeric:tabular-nums}
+.range{gap:.33rem}
+.range label{min-width:0}
+.range input{width:100%;max-width:100%}
+.checks{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .28rem}
+.checks label{align-items:flex-start;overflow-wrap:anywhere}
+.panel p{font-size:.94rem;line-height:1.45}
+.panel label,.groupRow span,.sampleRow .sampleNameButton{font-size:.96rem}
+.panel button{font-size:.94rem;margin:.16rem 0}
+.panel input,.panel select,fieldset input,fieldset select{font-size:.96rem}
+fieldset button{font-size:.96rem}
+.sampleHint{font-size:.88rem!important;line-height:1.45!important;margin:.4rem 0!important}
+#sampleList{max-height:18rem;min-height:2.3rem;padding:.18rem}
+.sampleRow{gap:.24rem;padding:.12rem}
+.sampleRow input{margin:0 .1rem}
+.sampleRow button{padding:.26rem;margin:0}
+.sampleRow button.dragGrip{flex:0 0 1.4rem;width:1.4rem;font-size:1.2rem;padding:.12rem}
+.sampleRow .inlineSampleName{font-size:.96rem;padding:.24rem .3rem}
+.legendOption{gap:.4rem}
+.legendOption .legendToggle{font-size:1rem}
+.helpDot{font-size:1rem;width:1.45rem;height:1.45rem}
+.groupBox{margin-top:.55rem;padding-top:.55rem}
+.groupRow{gap:.3rem;margin:.25rem 0}
+.groupRow button{padding:.2rem .35rem}
+#pickedCount{font-size:.85rem}
+#plotLegend{flex-basis:clamp(8rem,26%,19rem);padding:.55rem .4rem}
+#plotLegend .legendItem{font-size:.92rem;gap:.35rem;padding:.28rem .25rem;margin:0 0 .2rem}
+#plotLegend .legendItem .editableSwatch{flex:0 0 1.4rem;width:1.4rem;height:1.45rem}
+.sampleRow .editableSwatch{flex:0 0 1.1rem;width:1.1rem;height:1.45rem}
+.editableSwatch::after{width:1rem;height:3px}
+.sampleRow .editableSwatch::after{width:.8rem}
+.liftedSampleCard{font-size:.95rem;gap:.5rem;padding:.45rem .65rem}
+.liftedGrip{font-size:1.3rem}
+footer{font-size:.85rem;padding:.32rem .65rem}
+dialog{font-size:1rem;padding:1.1rem}
+dialog label{font-size:.96rem}
+dialog .note,.appearance-scale{font-size:.86rem}
+dialog h2,.appearance-heading h2{font-size:1.15rem}
+table{font-size:.9rem}
+th,td{padding:.3rem}
+td button{padding:.24rem}
+.axisContextMenu{min-width:13rem;font-size:.94rem}
+.axisContextMenu button{font-size:.94rem;padding:.43rem .55rem}
+@media(max-width:1100px){header>span{display:none}}
+@media(max-width:850px){.workspace{grid-template-columns:1fr}.graph{flex:none;height:450px;min-height:220px}.controls{max-height:none;min-height:0;grid-template-columns:1fr}.plotarea{overflow:visible}.uiScaleControl{margin-left:0}.tabs{position:static}}
+@media(max-height:700px) and (min-width:851px){.controls{max-height:36%}.graph{min-height:200px;flex-basis:200px}}
+
+/* Stable slider track prevents thumb movement caused by interface rescaling. */
+.uiScaleControl input[type=range]{width:clamp(150px,13vw,230px);min-width:120px}
+.uiScaleControl output{min-width:4ch}
+.graphSizeControls{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin-left:auto}
+.graphSizeControls>span{font-size:.87rem;font-weight:600;white-space:nowrap}
+.graphSizeControls label{margin:0;gap:.24rem;font-size:.88rem}
+.graphSizeControls input[type=number]{width:4.7rem;padding:.24rem .3rem}
+.graphSizeControls button{font-size:.87rem;padding:.3rem .5rem}
+.graphSizeControls button[aria-pressed=true]{background:var(--pb-accent);color:var(--pb-accent-ink)}
+.toolbar .launcherLink{font-size:.9rem;white-space:nowrap;text-decoration:none;border:1px solid var(--pb-border);border-radius:6px;padding:.35rem .55rem}
+.toolbar .launcherLink:hover{border-color:var(--pb-accent)}
+.graph.customGraphSize{flex:0 0 auto;min-width:320px;min-height:260px;max-width:none;align-self:flex-start}
+#plotHelp{border-radius:50%;min-width:1.55rem;padding:.18rem .4rem;font-weight:700}
+@media(max-width:850px){.graphSizeControls{margin-left:0}.uiScaleControl input[type=range]{width:150px}.plotarea{overflow:auto}}
+
+/* Legend settings belong to the legend pane; only entries scroll. */
+#legendPane{flex:0 0 clamp(8rem,26%,19rem);max-width:40%;min-width:0;min-height:0;display:flex;flex-direction:column;border-left:1px solid #ddd;background:#fff;color:#222;align-self:stretch}
+#legendPane[hidden]{display:none}
+#legendPane .legendHeader{flex:none;padding:.48rem .4rem;border-bottom:1px solid #ddd;background:#f8f9fa}
+#legendPane .legendOption{gap:.22rem}
+#legendPane .legendToggle{font-size:.88rem;line-height:1.35;font-weight:600;white-space:normal;margin:0;min-width:0;justify-content:flex-start!important;align-items:flex-start}
+#legendPane .helpDot{flex:none;background:white;color:#444;border:1px solid #aaa;width:1.3rem;height:1.3rem;font-size:.86rem}
+#legendPane .sampleHint{color:#444;font-size:.8rem!important;line-height:1.4!important;margin:.4rem 0 0!important}
+#legendPane #plotLegend{flex:1 1 auto;min-height:0;width:100%;max-width:none;align-self:auto;border:0;padding:.4rem;overflow:auto}
+
+/* Let ordinary wheel gestures reach the outer resized graph viewport. */
+#plotScroll,.graph canvas{overscroll-behavior:auto}
+
+/* Revision 24: controls always occupy their natural height; scroll the workspace, never the control panel. */
+.plotarea>.controls{flex:0 0 auto;min-height:0;max-height:none; height:auto;overflow:visible;align-content:start;align-items:stretch;width:100%;min-width:0}
+.plotarea>.controls>fieldset{min-width:0;max-height:none;overflow:visible;height:auto}
+.plotarea>.layoutbar{flex-shrink:0}
+.plotarea{overflow:auto;min-height:0}
+@media(max-width:850px){.plotarea>.controls{grid-template-columns:1fr}}
+
+/* Proportional graph display: width fit by default, full controls remain below. */
+.graph.customGraphSize{min-height:180px;min-width:320px}.graphSizeControls input[type=checkbox]{width:.9rem;height:.9rem}.graphSizeControls label{white-space:nowrap}#originExport{font-weight:600}
+
+#modal.launcherConfirm{width:min(450px,calc(100vw - 32px));padding:1.35rem;border-radius:12px}#closeModal[hidden]{display:none}.leaveHeading{display:flex;align-items:flex-start;gap:.8rem}.leaveHeading h3{font-size:1.17rem;margin:0 0 .28rem}.leaveHeading p{margin:0;color:var(--pb-muted);font-size:.92rem}.leaveIcon{border:1px solid var(--pb-border);border-radius:50%;width:2rem;height:2rem;display:grid;place-items:center;flex:none;font-weight:700}.leaveNote{font-size:.95rem;line-height:1.5;margin:1rem 0}.leavePrimary{width:100%;background:var(--pb-accent);color:var(--pb-accent-ink);padding:.65rem}.leaveActions{display:flex;gap:.5rem;justify-content:space-between;margin-top:.7rem;flex-wrap:wrap}.leaveDanger{color:#a12727;border-color:#bc7777;background:var(--pb-control)}.codCandidate{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:.3rem .5rem;padding:.45rem 0;border-bottom:1px solid var(--pb-border)}.codCandidate a{grid-column:2;font-size:.8rem;color:var(--pb-ink)}#codCandidates{max-height:17rem;overflow:auto}#codStatus{overflow-wrap:anywhere}
+
+/* Virtual stack: render one viewport while native scrollbar spans all magnified datasets. */
+#plotScroll{overflow-anchor:none;scrollbar-gutter:stable}#plotScroll canvas.virtualStackCanvas{position:sticky;top:0;z-index:1}#stackScrollSpace{width:1px;pointer-events:none}#stackScrollSpace[hidden]{display:none}
+
+/* Keep virtual canvas + spacer in normal block flow so the spacer contributes to scrollHeight. */
+#plotScroll.intensityScrollable{display:block;overflow-y:scroll!important;overflow-x:hidden;position:relative;scrollbar-width:auto;scrollbar-color:#999 #eee}#plotScroll.intensityScrollable canvas.virtualStackCanvas{position:sticky;top:0;display:block;flex:none;margin:0}#plotScroll.intensityScrollable #stackScrollSpace{display:block;min-width:1px;flex-shrink:0}#plotScroll.intensityScrollable::-webkit-scrollbar{width:12px}#plotScroll.intensityScrollable::-webkit-scrollbar-thumb{background:#999;border:2px solid #eee;border-radius:8px}#plotScroll.intensityScrollable::-webkit-scrollbar-track{background:#eee}
+
+#modal.duplicateConfirm{width:min(490px,calc(100vw - 32px));padding:1.2rem;border-radius:12px}.duplicateFile{border:1px solid var(--pb-border);border-radius:7px;padding:.7rem;margin:.75rem 0;overflow-wrap:anywhere}.duplicateFile p{font-size:.9rem;margin:.35rem 0}.duplicateConfirm select{max-width:100%;min-width:0}.duplicateConfirm label{flex-wrap:wrap}.duplicateActions{display:grid;grid-template-columns:1fr;gap:.45rem;margin-top:.85rem}.duplicateActions button{text-align:left;padding:.6rem .7rem}.duplicateActions .duplicatePrimary{background:var(--pb-accent);color:var(--pb-accent-ink)}.duplicateActions .duplicateCancel{text-align:center;background:transparent}.datasetCompact h3{display:flex;align-items:center;justify-content:space-between;margin:0 0 .3rem}.datasetCount{font-weight:400;font-variant-numeric:tabular-nums;font-size:.86em}.datasetCompact .buttons{margin:0;gap:.35rem;flex-wrap:wrap}.datasetCompact button{margin:0}
+
+.pbFullNameTooltip{position:fixed;z-index:10050;max-width:min(550px,90vw);padding:.55rem .75rem;border-radius:6px;border:1px solid #999;background:var(--pb-panel,#fafafa);color:var(--pb-ink,#222);box-shadow:0 4px 14px #0003;font-size:.95rem;white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none}
+
+/* Dataset manager only: sticky close control and outside-click dismissal. */
+#modal.datasetManager{padding-top:0}#modal.datasetManager .managerHeader{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;padding:.9rem 0 .45rem;background:var(--pb-panel,var(--pb-control,#f7f7f7));border-bottom:1px solid var(--pb-border,#ccc)}#modal.datasetManager .managerHeader h3{margin:0 0 .35rem}#modal.datasetManager #managerClose{flex:none;font-size:1.35rem;line-height:1.15;padding:.15rem .5rem;margin:0}#modal.datasetManager #closeModal{display:none}
+
+body[data-pb-module=emerson] .workspace.pbResizableWorkspace.pbHasResults{grid-template-columns:minmax(12rem,var(--pb-sidebar,21%)) 7px minmax(0,1fr) 7px minmax(15rem,var(--pb-results,23%))}
+.emTop{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;padding:.35rem 0}.emTop label{display:flex;align-items:center;gap:.35rem;min-width:0}.emTop select{max-width:15rem;min-width:0}.emResults{min-height:0;min-width:0;overflow:auto;background:var(--pb-panel);border:1px solid var(--pb-border);border-radius:.5rem;padding:.6rem}.emResults table{border-collapse:collapse;width:100%;font-size:.82rem}.emResults th,.emResults td{padding:.35rem;overflow-wrap:anywhere;border-bottom:1px solid var(--pb-border)}.emResults tr[data-result]{cursor:pointer}.emResults tr.selected{background:color-mix(in srgb,var(--pb-accent) 15%,transparent)}.emResults p{margin:.35rem 0;overflow-wrap:anywhere}.emResults #resultTable{max-height:17rem;overflow:auto}.emOpts label{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.35rem}.emOpts input[type=text]{width:100%}.emOpts select{max-width:100%}.emOpts input[type=checkbox]{flex:none}.emOpts small{display:block;line-height:1.4}.emOpts fieldset{margin:.5rem 0}.emOpts legend{font-weight:650}#baseState{font-size:.85rem;color:var(--pb-ink)}#baseState.pending{color:#94641c}body[data-pb-module=emerson] .sampleRow .dragGrip{flex:0 0 1.15rem;min-width:1.15rem;max-width:1.15rem;padding:0!important}body[data-pb-module=emerson] .controls fieldset{min-width:0}body[data-pb-module=emerson] .sampleRow .sampleNameButton{min-width:0}body[data-pb-module=emerson] .workspace{min-height:0}
+@media(max-width:1150px){body[data-pb-module=emerson] .workspace.pbResizableWorkspace.pbHasResults{grid-template-columns:minmax(12rem,var(--pb-sidebar,23%)) 7px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}body[data-pb-module=emerson] .emResults{grid-column:3;max-height:22rem}}
+@media(max-width:760px){body[data-pb-module=emerson] .workspace.pbResizableWorkspace.pbHasResults{display:flex;flex-direction:column;overflow:auto}body[data-pb-module=emerson] .emResults{max-height:none}}

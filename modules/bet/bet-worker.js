@@ -1,0 +1,1 @@
+importScripts('bet-core.js');onmessage=e=>{let {id,kind,args}=e.data;try{postMessage({id,result:kind==='smp'?PBBET.smp(...args):kind==='text'?PBBET.textTable(...args):PBBET.analyze(...args)})}catch(err){postMessage({id,error:err.message})}};

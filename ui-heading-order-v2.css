@@ -1,0 +1,8 @@
+/* Shared visual hierarchy; sample ordering affordance. */
+body[data-pb-module] fieldset>legend,body[data-pb-module] .tabs button{font-weight:650}
+.pbOrderGrip{cursor:grab;user-select:none;flex:none;padding:.15rem .25rem!important;min-width:1.3rem;opacity:.7}.pbOrderGrip:active{cursor:grabbing}.pbOrderTarget{outline:2px solid var(--pb-accent,#557ebd);outline-offset:-2px}.pbOrderDragging{opacity:.55}
+
+body[data-pb-module] .sample button.pbOrderGrip,body[data-pb-module] .sampleRow button.pbOrderGrip{flex:0 0 1.15rem!important;width:1.15rem!important;min-width:1.15rem!important;max-width:1.15rem!important;padding:0!important;min-height:1.6rem;align-self:center;text-align:center;border:0;background:transparent;box-shadow:none;border-radius:.2rem;line-height:1;cursor:grab}
+body[data-pb-module] .sample button.pbOrderGrip:hover,body[data-pb-module] .sampleRow button.pbOrderGrip:hover{background:color-mix(in srgb,var(--pb-accent,#557ebd) 15%,transparent);opacity:1}
+body[data-pb-module] .sample button:not(.pbOrderGrip),body[data-pb-module] .sampleRow button:not(.pbOrderGrip){min-width:0}
+body[data-pb-module=xps] #samples .sample,body[data-pb-module=pl] #sampleList .sampleRow{gap:.3rem}

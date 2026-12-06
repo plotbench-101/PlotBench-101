@@ -1,3 +1,10 @@
+# PlotBench Connect — Windows beta
+
+## Graphical setup (preferred)
+Download the Windows beta artifact from [Actions](https://github.com/plotbench-101/PlotBench-101/actions/workflows/connect-windows.yml) after a successful run. Extract the ZIP and open PlotBench_Connect_Setup.exe. This unsigned beta is for trusted testers only; no administrator, Python installation or PowerShell script is required. Respect institutional application-control policies.
+
+Install or reload the unpacked extension from connect/extension (Chrome or Edge developer mode is still needed until the extension is published). Keep the original unpacked folder if you want to retain its ID. Setup tries to detect the installed extension ID from local browser profiles; paste it if not found. Click Install / repair, then Check host. In the browser extension popup click Check native connector. Test a disposable Origin project with the XRD export button. The setup checks native host availability, not Origin licensing. Actual Origin integration requires a licensed Origin 2021+ installation and has not been verified by the CI runner. The setup also offers native connector removal. Browser store publication and signing are pending.
+
 # PlotBench Connect 0.1 — development prototype
 
 Windows + Chrome + a licensed Origin/OriginPro installation supporting external Python automation. No store publication, signed installer or Windows integration test yet.

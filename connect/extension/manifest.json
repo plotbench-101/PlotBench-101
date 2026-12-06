@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PlotBench Connect",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Retrieve COD references and send editable PlotBench graphs to Origin.",
   "permissions": [
     "nativeMessaging"
@@ -26,6 +26,18 @@
   ],
   "action": {
     "default_title": "PlotBench Connect",
-    "default_popup": "popup.html"
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon16.png",
+      "32": "icon32.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icon16.png",
+    "32": "icon32.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
   }
 }

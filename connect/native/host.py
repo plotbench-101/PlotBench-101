@@ -26,6 +26,40 @@ def label(x):
     if not isinstance(x,str) or len(x)>512 or any(ord(c)<32 for c in x):
         raise ValueError("Invalid label")
     return x
+def curve_label_geometry(a, axes, width_cm, height_cm, reverse=False):
+    """Fit browser label proportions to the actual Origin frame in points.
+    Conservative text width estimate leaves room for font/rendering differences."""
+    x0,x1=axes["x"]["min"],axes["x"]["max"]
+    y0,y1=axes["y"]["min"],axes["y"]["max"]
+    w,h=width_cm*72/2.54,height_cm*72/2.54
+    size=number(a["font"])
+    fw=max(1,number(a.get("frameWidth",w/0.75)))
+    fh=max(1,number(a.get("frameHeight",h/0.75)))
+    tw=max(1,number(a.get("textWidth",len(a["text"])*size*.62)))
+    font=max(5,min(14,size*.75,size*w/fw,size*h/fh))
+    # Limit label width to half of frame, preserving the complete sample name.
+    font=max(3,min(font,w*.48/max(tw/size,len(a["text"])*.75,1)))
+    text_width=min(w-8,max(tw/size,len(a["text"])*.75)*font*1.12)
+    px=(x1-a["x"] if reverse else a["x"]-x0)/(x1-x0)*w
+    top=(y1-a["y"])/(y1-y0)*h
+    # Keep the original label's right edge when reducing its font.
+    px+=max(0,tw/fw*w-text_width) if px>w/2 else 0
+    px=max(4,min(w-text_width-4,px))
+    # Place the label above the curve with additional clearance.
+    top=max(3,min(h-font*1.5-3,top-font*.40))
+    return (x1-px/w*(x1-x0) if reverse else x0+px/w*(x1-x0),
+            y1-top/h*(y1-y0),font)
+
+def add_curve_label(gl,a,axes,width_cm,height_cm,reverse=False):
+    x,y,font=curve_label_geometry(a,axes,width_cm,height_cm,reverse)
+    obj=gl.add_label(a["text"],x,y)
+    if obj is None:raise RuntimeError("Missing curve label")
+    obj.set_int("attach",2)
+    obj.set_float("x1",x);obj.set_float("y1",y)
+    obj.set_float("fsize",font);obj.set_int("showframe",0)
+    obj.color=tuple(int(a["color"][i:i+2],16) for i in (1,3,5))
+    return obj
+
 def validate_xps(p):
     curves=p.get("curves")
     panels=p.get("panels")
@@ -82,7 +116,7 @@ def export_xps(p):
     import contextlib, gc, datetime
     from pathlib import Path
     report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/"last-xps-export-diagnostic.txt"
-    report=["PlotBench Connect 1.6 beta | XPS exporter r28",
+    report=["PlotBench Connect 1.6 beta | XPS exporter r29",
             "Diagnostic contains operation names and counts only; no spectra, sample names or filenames.",
             "UTC "+datetime.datetime.now(datetime.timezone.utc).isoformat(),
             f"Input: {len(p['curves'])} scientific curves, {sum(bool(c.get('fill')) for c in p['curves'])} fill references, {len(p['panels'])} panels."]
@@ -352,6 +386,8 @@ def export_xps(p):
                                 if obj is None:raise RuntimeError("No line object")
                                 obj.width=1
                                 obj.type=1 if annotation["style"]=="dash" else 2
+                            elif annotation.get("curveLabel"):
+                                obj=add_curve_label(gl,annotation,panel["axes"],width,height,panel["reverse"])
                             else:
                                 obj=gl.add_label(annotation["text"],annotation["x"],annotation["y"])
                                 if obj is None:raise RuntimeError("No label object")
@@ -379,7 +415,7 @@ def export_xps(p):
             report_path.parent.mkdir(parents=True,exist_ok=True)
             report_path.write_text("\n".join(report)+"\n",encoding="utf-8")
         except OSError:pass
-    return (f"XPS r28: {counts['curves']} scientific curves + {counts['references']} fill references; "
+    return (f"XPS r29: {counts['curves']} scientific curves + {counts['references']} fill references; "
             f"{counts['fill_verified']}/{counts['fill_expected']} component fills verified; {counts['legends']} compact legends created. "
             f"{len(issues)} diagnostic warnings. Use Save XPS diagnostic report in the companion. "
             "Combined panel geometry remains unsupported. Peak annotation objects created: " + str(counts.get("annotations",0)) + ".")
@@ -451,7 +487,7 @@ def export_xrd(p, session=None):
     """XPS r26 page/label method adapted to editable diffraction curves."""
     import contextlib, gc, datetime
     from pathlib import Path
-    module=p["module"];revision={"XRD":44,"FTIR":16,"DRS":18,"TGA":11,"MAGNETIC":3,"PL":12,"EMERSON":8,"BET":5,"XRF":4,"DATAEXTRACT":10}[module]
+    module=p["module"];revision={"XRD":45,"FTIR":17,"DRS":18,"TGA":11,"MAGNETIC":3,"PL":12,"EMERSON":8,"BET":5,"XRF":4,"DATAEXTRACT":10}[module]
     report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/f"last-{module.lower()}-export-diagnostic.txt"
     report=[f"PlotBench Connect 2.2 beta | {module} r{revision}","No sample names or scientific data included.",datetime.datetime.now(datetime.timezone.utc).isoformat()]
     issues=set()
@@ -567,11 +603,7 @@ def export_xrd(p, session=None):
                     except Exception as e:failed("Static legend",e)
                 for annotation in p.get("annotations",[]):
                     try:
-                        obj=gl.add_label(annotation["text"],annotation["x"],annotation["y"])
-                        if obj is None:raise RuntimeError("Missing curve label")
-                        obj.set_int("attach",2);obj.set_float("x1",annotation["x"]);obj.set_float("y1",annotation["y"])
-                        obj.set_float("fsize",annotation["font"]);obj.set_int("showframe",0)
-                        obj.color=tuple(int(annotation["color"][i:i+2],16) for i in (1,3,5))
+                        obj=add_curve_label(gl,annotation,ax,geom["width"],geom["height"],f.get("reverse",False))
                     except Exception as e:failed("Curve label",e)
                 if f["title"]:
                     try:static_label(clean(f["title"]),geom["band"]+.15,geom["font"],module+"Title")
@@ -694,7 +726,7 @@ def main():
         msg=read_message()
         if msg.get("type")=="ping":
             ready=importlib.util.find_spec("originpro") is not None
-            respond(ready,"PlotBench Connect 2.4 beta / XPS r28 / XRD r44 / FTIR r16 / DRS r18 / TGA r10; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
+            respond(ready,"PlotBench Connect 2.5 beta / XPS r29 / XRD r45 / FTIR r17 / DRS r18 / TGA r10; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
         elif msg.get("type")=="export":
             payload=msg["payload"]
             validated=validate_batch(payload) if isinstance(payload,dict) and "graphs" in payload else validate(payload)

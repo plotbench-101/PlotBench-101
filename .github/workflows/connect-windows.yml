@@ -22,8 +22,8 @@ jobs:
         run: |
           node --check connect/extension/content.js
           node --check connect/extension/worker.js
-          node --check modules/xrd/xrd-project-r44.js
-          node --check modules/ftir/ftir-project-r16.js
+          node --check modules/xrd/xrd-project-r45.js
+          node --check modules/ftir/ftir-project-r17.js
           node --check modules/drs/drs-project-r18.js
           node --check modules/tga/tga-project-r11.js
           node --check connect/module-export-v1.js
@@ -35,10 +35,11 @@ jobs:
           node --check modules/dataextract/dataextract-origin-r10.js
           python connect/native/test_batch.py
           python connect/native/test_drs.py
-          node --check modules/xps/xps-project-r28.js
-          node --check curve-legend-v1.js
+          node --check modules/xps/xps-project-r29.js
+          node --check curve-legend-v2.js
           node --check connect/local-export.js
           python connect/native/test_xps.py
+          python connect/native/test_curve_labels.py
           python connect/native/test_xrd.py
           python -m py_compile connect/setup/setup.py connect/setup/local_connector.py
           python -m py_compile connect/native/host.py

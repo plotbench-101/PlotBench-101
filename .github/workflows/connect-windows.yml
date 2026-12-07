@@ -11,8 +11,8 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
           architecture: x64
@@ -22,8 +22,8 @@ jobs:
         run: |
           node --check connect/extension/content.js
           node --check connect/extension/worker.js
-          node --check modules/xrd/xrd-project-r43.js
-          node --check modules/ftir/ftir-project-r15.js
+          node --check modules/xrd/xrd-project-r44.js
+          node --check modules/ftir/ftir-project-r16.js
           node --check modules/drs/drs-project-r18.js
           node --check modules/tga/tga-project-r11.js
           node --check connect/module-export-v1.js
@@ -35,7 +35,8 @@ jobs:
           node --check modules/dataextract/dataextract-origin-r10.js
           python connect/native/test_batch.py
           python connect/native/test_drs.py
-          node --check modules/xps/xps-project-r27.js
+          node --check modules/xps/xps-project-r28.js
+          node --check curve-legend-v1.js
           node --check connect/local-export.js
           python connect/native/test_xps.py
           python connect/native/test_xrd.py
@@ -67,13 +68,13 @@ jobs:
       - name: Package store extension
         run: Compress-Archive -Path connect/extension/* -DestinationPath dist/PlotBench_Connect_Chrome.zip -Force
       - name: Upload Chrome package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: PlotBench_Connect_Chrome
           path: dist/PlotBench_Connect_Chrome.zip
           if-no-files-found: error
       - name: Upload beta setup
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: PlotBench_Connect_Windows_Beta
           path: |

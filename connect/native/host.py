@@ -68,6 +68,7 @@ def validate_xps(p):
                 if a["style"] not in ("dash","dot"):raise ValueError("Invalid annotation style")
             else:
                 label(a["text"])
+                if not 6<=number(a.get("font",9))<=36:raise ValueError("Invalid annotation font")
                 if not 0<=number(a.get("rotation",0))<=360:raise ValueError("Invalid rotation")
         for k in ("x","y"):
             a=panel["axes"][k];label(a["title"])
@@ -81,7 +82,7 @@ def export_xps(p):
     import contextlib, gc, datetime
     from pathlib import Path
     report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/"last-xps-export-diagnostic.txt"
-    report=["PlotBench Connect 1.6 beta | XPS exporter r27",
+    report=["PlotBench Connect 1.6 beta | XPS exporter r28",
             "Diagnostic contains operation names and counts only; no spectra, sample names or filenames.",
             "UTC "+datetime.datetime.now(datetime.timezone.utc).isoformat(),
             f"Input: {len(p['curves'])} scientific curves, {sum(bool(c.get('fill')) for c in p['curves'])} fill references, {len(p['panels'])} panels."]
@@ -246,6 +247,7 @@ def export_xps(p):
                     font=bounded(panel.get("font"),6,36,14);axisfont=bounded(panel.get("axisFont"),6,36,16);legendfont=min(12,font)
                     # Legend gets its own page band; never expand the scientific Y range.
                     legendfont=min(10,font)
+                    if panel.get("legendMode","standard")!="standard":legend=[]
                     legend_band=(len(legend)*1.35*legendfont+10)/28.35 if legend else 0
                     region_band=(legendfont*1.5+5)/28.35
                     bottom_margin=max(.85,(font*1.5+(axisfont*2.1 if ax["showTitle"] else 0)+14)/28.35)
@@ -356,7 +358,7 @@ def export_xps(p):
                                 obj.set_int("attach",2)
                                 obj.set_float("x1",annotation["x"])
                                 obj.set_float("y1",annotation["y"])
-                                obj.set_float("fsize",9)
+                                obj.set_float("fsize",annotation.get("font",9))
                                 obj.set_int("showframe",0)
                                 if annotation.get("rotation"):obj.set_float("rotate",annotation["rotation"])
                             obj.color=rgb(annotation["color"])
@@ -377,7 +379,7 @@ def export_xps(p):
             report_path.parent.mkdir(parents=True,exist_ok=True)
             report_path.write_text("\n".join(report)+"\n",encoding="utf-8")
         except OSError:pass
-    return (f"XPS r27: {counts['curves']} scientific curves + {counts['references']} fill references; "
+    return (f"XPS r28: {counts['curves']} scientific curves + {counts['references']} fill references; "
             f"{counts['fill_verified']}/{counts['fill_expected']} component fills verified; {counts['legends']} compact legends created. "
             f"{len(issues)} diagnostic warnings. Use Save XPS diagnostic report in the companion. "
             "Combined panel geometry remains unsupported. Peak annotation objects created: " + str(counts.get("annotations",0)) + ".")
@@ -416,6 +418,13 @@ def validate(p):
         if number(a["max"])<=number(a["min"]) or number(a["step"])<0: raise ValueError("Invalid axis range")
         for k in ("numbers","marks","showTitle","line"):
             if not isinstance(a[k],bool): raise ValueError("Invalid visibility")
+    if p.get("legendMode","standard") not in ("standard","left","right","above","hidden"):raise ValueError("Invalid curve legend mode")
+    annotations=p.get("annotations",[])
+    if not isinstance(annotations,list) or len(annotations)>50:raise ValueError("Invalid curve label count")
+    for a in annotations:
+        if not isinstance(a,dict) or a.get("kind")!="text":raise ValueError("Invalid curve label")
+        label(a["text"]);number(a["x"]);number(a["y"])
+        if not 6<=number(a["font"])<=36 or not re.fullmatch(r"#[0-9a-fA-F]{6}",a["color"]):raise ValueError("Invalid curve label style")
     f=p["figure"];label(f["title"])
     if "reverse" in f and not isinstance(f["reverse"],bool):raise ValueError("Invalid axis direction")
     if "aspectRatio" in f and not .1<=number(f["aspectRatio"])<=10:raise ValueError("Invalid frame aspect")
@@ -442,7 +451,7 @@ def export_xrd(p, session=None):
     """XPS r26 page/label method adapted to editable diffraction curves."""
     import contextlib, gc, datetime
     from pathlib import Path
-    module=p["module"];revision={"XRD":43,"FTIR":15,"DRS":18,"TGA":11,"MAGNETIC":3,"PL":12,"EMERSON":8,"BET":5,"XRF":4,"DATAEXTRACT":10}[module]
+    module=p["module"];revision={"XRD":44,"FTIR":16,"DRS":18,"TGA":11,"MAGNETIC":3,"PL":12,"EMERSON":8,"BET":5,"XRF":4,"DATAEXTRACT":10}[module]
     report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/f"last-{module.lower()}-export-diagnostic.txt"
     report=[f"PlotBench Connect 2.2 beta | {module} r{revision}","No sample names or scientific data included.",datetime.datetime.now(datetime.timezone.utc).isoformat()]
     issues=set()
@@ -512,7 +521,7 @@ def export_xrd(p, session=None):
                 if module!="XRD":
                     for k,(_,c) in enumerate(traces,1):
                         if c.get("role")=="fit" or c.get("dash"):safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -d 1;}","Dashed fit "+str(k))
-                if not f["legend"] or p.get("legendPosition")=="hidden":entries=[]
+                if not f["legend"] or p.get("legendPosition")=="hidden" or p.get("legendMode","standard")!="standard":entries=[]
                 geom=xrd_page_geometry(f.get("aspectRatio",f["displayRatio"]),f["font"],[s for _,s in entries],f["title"],ax)
                 right_legend=p.get("legendPosition")=="right" and bool(entries)
                 if right_legend:
@@ -556,6 +565,14 @@ def export_xrd(p, session=None):
                 if entries:
                     try:static_label("\n".join(r"\l("+str(i)+") "+clean(s) for i,s in entries),geom["top"]/100*geom["page_h"] if right_legend else .15,geom["legendfont"],module+"Key",(geom["left"]+geom["layer_w"])/100*geom["page_w"]+.35 if right_legend else None)
                     except Exception as e:failed("Static legend",e)
+                for annotation in p.get("annotations",[]):
+                    try:
+                        obj=gl.add_label(annotation["text"],annotation["x"],annotation["y"])
+                        if obj is None:raise RuntimeError("Missing curve label")
+                        obj.set_int("attach",2);obj.set_float("x1",annotation["x"]);obj.set_float("y1",annotation["y"])
+                        obj.set_float("fsize",annotation["font"]);obj.set_int("showframe",0)
+                        obj.color=tuple(int(annotation["color"][i:i+2],16) for i in (1,3,5))
+                    except Exception as e:failed("Curve label",e)
                 if f["title"]:
                     try:static_label(clean(f["title"]),geom["band"]+.15,geom["font"],module+"Title")
                     except Exception as e:failed("Graph title",e)
@@ -677,7 +694,7 @@ def main():
         msg=read_message()
         if msg.get("type")=="ping":
             ready=importlib.util.find_spec("originpro") is not None
-            respond(ready,"PlotBench Connect 2.3 beta / XPS r27 / XRD r43 / FTIR r15 / DRS r18 / TGA r10; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
+            respond(ready,"PlotBench Connect 2.4 beta / XPS r28 / XRD r44 / FTIR r16 / DRS r18 / TGA r10; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
         elif msg.get("type")=="export":
             payload=msg["payload"]
             validated=validate_batch(payload) if isinstance(payload,dict) and "graphs" in payload else validate(payload)

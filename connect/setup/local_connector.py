@@ -58,7 +58,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.permitted() or self.path!="/status":
             self.reply(403,{"ok":False});return
-        self.reply(200,{"ok":True,"version":"2.3-beta","xpsExportRevision":27,"xrdExportRevision":43,"ftirExportRevision":15,"drsExportRevision":18,"tgaExportRevision":11,"magneticExportRevision":3,"plExportRevision":12,"emersonExportRevision":8,"betExportRevision":5,"xrfExportRevision":4,"dataextractExportRevision":10,"modules":["XRD","XPS","FTIR","DRS","TGA","MAGNETIC","PL","EMERSON","BET","XRF","DATAEXTRACT"],"service":"PlotBench Connect"})
+        self.reply(200,{"ok":True,"version":"2.4-beta","xpsExportRevision":28,"xrdExportRevision":44,"ftirExportRevision":16,"drsExportRevision":18,"tgaExportRevision":11,"magneticExportRevision":3,"plExportRevision":12,"emersonExportRevision":8,"betExportRevision":5,"xrfExportRevision":4,"dataextractExportRevision":10,"modules":["XRD","XPS","FTIR","DRS","TGA","MAGNETIC","PL","EMERSON","BET","XRF","DATAEXTRACT"],"service":"PlotBench Connect"})
     def do_POST(self):
         if not self.permitted() or self.headers.get("X-PlotBench-Request")!="1":
             self.reply(403,{"ok":False,"message":"Untrusted request."});return
@@ -97,7 +97,7 @@ def main():
     except tk.TclError:pass
     frame=ttk.Frame(app,padding=24);frame.pack(fill="both",expand=True)
     ttk.Label(frame,text="PlotBench Connect",font=("Segoe UI",22,"bold")).pack(anchor="w")
-    ttk.Label(frame,text="Local Origin integration · 2.3 beta / XPS r27 / XRD r43 / FTIR r15 / DRS r18 / TGA r11 + all analysis modules").pack(anchor="w")
+    ttk.Label(frame,text="Local Origin integration · 2.4 beta / XPS r28 / XRD r44 / FTIR r16 / DRS r18 / TGA r11 + all analysis modules").pack(anchor="w")
     status=tk.StringVar(value="Starting local connection…")
     ttk.Label(frame,textvariable=status,wraplength=480).pack(anchor="w",pady=16)
     ttk.Label(frame,text="Keep this window open while exporting. Only the official PlotBench website is permitted; you can choose to approve exports once per session. Closing this window disconnects the browser.",wraplength=480).pack(anchor="w")

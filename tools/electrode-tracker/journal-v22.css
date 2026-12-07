@@ -1,0 +1,23 @@
+.journalWide{width:min(1150px,96vw);max-height:92dvh;overflow:auto}.batchCommon{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.batchTools{display:flex;flex-wrap:wrap;align-items:end;gap:8px;margin:12px 0}.batchTools label{min-width:105px}.batchScroll{overflow:auto;max-height:45vh;min-height:180px}.batchScroll table{min-width:1450px}.batchScroll input{width:125px;min-width:80px}.batchScroll input[type=checkbox]{width:auto;min-width:0}.batchScroll th{position:sticky;top:0;background:var(--panel)}.activityRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px;border-bottom:1px solid #8884}.activityRow strong{min-width:100px}.activityRow input{width:145px}#expTech,#expSampleChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:6px;max-height:35vh;overflow:auto}#expTech label,#expSampleChoices label{display:flex;flex-wrap:wrap;align-items:center;gap:5px}#expTech input[type=checkbox],#expSampleChoices input[type=checkbox]{width:auto}#calendarDays{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}#journalResults{max-height:55vh;overflow:auto}#journalResults tr{cursor:pointer}#journalResults td{padding:8px}#sampleCustom:empty,#expCustom:empty{display:none}@media(max-width:650px){.journalWide{width:96vw;padding:10px}.batchCommon{grid-template-columns:1fr 1fr}.batchTools{align-items:stretch}}
+/* Compact custom-field manager, scoped to avoid changing wide batch tables. */
+#customDialog{width:min(720px,calc(100vw - 32px));max-width:720px;max-height:calc(100dvh - 32px);padding:18px;font-size:14px}
+#customDialog h2{font-size:20px;margin:0 0 12px}
+#customDialog .fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+#customDialog .fields>label{min-width:0;font-size:13px}
+#customDialog input:not([type=checkbox]),#customDialog select,#customDialog textarea{font-size:14px;padding:7px 9px;min-height:34px}
+#customDialog textarea{min-height:76px;resize:vertical}
+#customDialog .fieldFlags{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;padding:5px 0}
+#customDialog .fieldFlags label{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:7px;font-size:13px}
+#customDialog input[type=checkbox]{width:16px;height:16px;flex:0 0 16px;margin:0;accent-color:var(--ink)}
+#customList{max-height: min(220px,30dvh);overflow:auto;border:1px solid var(--border);border-radius:8px}
+#customList:empty{display:none}
+#customList .activityRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;gap:7px;padding:8px;align-items:center}
+#customList .activityRow:last-child{border-bottom:0}
+#customList .activityRow strong{min-width:0;overflow-wrap:anywhere}
+#customList .activityRow span{font-size:12px;overflow-wrap:anywhere}
+#customDialog button{font-size:13px;padding:7px 10px}
+#customDialog .fieldFormHeading{font-size:14px;margin:14px 0 9px}
+#customDialog .dialogActions{position:sticky;bottom:-18px;background:var(--panel);padding:10px 0 3px;margin-top:8px;border-top:1px solid var(--border)}
+@media(max-width:550px){#customDialog{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);padding:12px}#customDialog .fields{grid-template-columns:1fr}#customDialog input:not([type=checkbox]),#customDialog select,#customDialog textarea{font-size:16px}#customList .activityRow{grid-template-columns:minmax(0,1fr) auto auto}#customList .activityRow span{grid-row:2;grid-column:1/-1}#customDialog .dialogActions{bottom:-12px} }
+
+#sampleCustomSection{margin:0;padding:10px 12px;border:1px solid var(--border);min-width:0}#sampleCustomSection legend{font-weight:650;font-size:14px;padding:0 6px}#sampleCustomSection .fields{gap:10px 12px}#sampleCustomHint{margin:4px 0}#sampleCustomSection label{min-width:0}

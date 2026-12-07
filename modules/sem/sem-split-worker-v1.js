@@ -1,0 +1,1 @@
+'use strict';self.window=self;importScripts('sem-core.js','sem-advanced-v2.js','sem-subdivide-v1.js');self.onmessage=e=>{try{let d=e.data;self.postMessage({parts:PBSemSplit.subdivide(d.region,d.sensitivity,d.min,d.seeds)})}catch(err){self.postMessage({error:String(err.message||err)})}};

@@ -57,6 +57,18 @@ def validate_xps(p):
         if not isinstance(ids,list) or not ids or any(type(i) is not int or not 0<=i<len(curves) for i in ids): raise ValueError("Invalid panel indices")
         seen.extend(ids)
         if not isinstance(panel["reverse"],bool) or not isinstance(panel["grid"],bool): raise ValueError("Invalid panel flags")
+        annotations=panel.get("annotations",[])
+        if not isinstance(annotations,list) or len(annotations)>5000:raise ValueError("Invalid annotation count")
+        for a in annotations:
+            if not isinstance(a,dict) or a.get("kind") not in ("line","text"):raise ValueError("Invalid annotation")
+            number(a["x"]);number(a["y"])
+            if not re.fullmatch(r"#[0-9a-fA-F]{6}",a["color"]):raise ValueError("Invalid annotation color")
+            if a["kind"]=="line":
+                number(a["y2"])
+                if a["style"] not in ("dash","dot"):raise ValueError("Invalid annotation style")
+            else:
+                label(a["text"])
+                if not 0<=number(a.get("rotation",0))<=360:raise ValueError("Invalid rotation")
         for k in ("x","y"):
             a=panel["axes"][k];label(a["title"])
             if number(a["max"])<=number(a["min"]) or number(a["step"])<0: raise ValueError("Invalid axis range")
@@ -69,7 +81,7 @@ def export_xps(p):
     import contextlib, gc, datetime
     from pathlib import Path
     report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/"last-xps-export-diagnostic.txt"
-    report=["PlotBench Connect 1.6 beta | XPS exporter r26",
+    report=["PlotBench Connect 1.6 beta | XPS exporter r27",
             "Diagnostic contains operation names and counts only; no spectra, sample names or filenames.",
             "UTC "+datetime.datetime.now(datetime.timezone.utc).isoformat(),
             f"Input: {len(p['curves'])} scientific curves, {sum(bool(c.get('fill')) for c in p['curves'])} fill references, {len(p['panels'])} panels."]
@@ -331,6 +343,25 @@ def export_xps(p):
                             obj.set_float("top",(legend_band+.15)/page_h*op.lt_float("page.height"))
                             del obj
                     except Exception as e:failed("Region label",e)
+                    for annotation in panel.get("annotations",[]):
+                        try:
+                            if annotation["kind"]=="line":
+                                obj=gl.add_line(annotation["x"],annotation["y"],annotation["x"],annotation["y2"])
+                                if obj is None:raise RuntimeError("No line object")
+                                obj.width=1
+                                obj.type=1 if annotation["style"]=="dash" else 2
+                            else:
+                                obj=gl.add_label(annotation["text"],annotation["x"],annotation["y"])
+                                if obj is None:raise RuntimeError("No label object")
+                                obj.set_int("attach",2)
+                                obj.set_float("x1",annotation["x"])
+                                obj.set_float("y1",annotation["y"])
+                                obj.set_float("fsize",9)
+                                obj.set_int("showframe",0)
+                                if annotation.get("rotation"):obj.set_float("rotate",annotation["rotation"])
+                            obj.color=rgb(annotation["color"])
+                            counts["annotations"]=counts.get("annotations",0)+1
+                        except Exception as e:failed("Peak annotation "+annotation["kind"],e)
                     note(f"Layout margins cm: legend={legend_band:.2f}, region={region_band:.2f}, bottom={bottom_margin:.2f}, side={side_margin:.2f}")
                     safe("doc -uw; page.zoomWhole=1;","Final graph refresh and whole-page view")
                     del gl,graph
@@ -346,10 +377,10 @@ def export_xps(p):
             report_path.parent.mkdir(parents=True,exist_ok=True)
             report_path.write_text("\n".join(report)+"\n",encoding="utf-8")
         except OSError:pass
-    return (f"XPS r26: {counts['curves']} scientific curves + {counts['references']} fill references; "
+    return (f"XPS r27: {counts['curves']} scientific curves + {counts['references']} fill references; "
             f"{counts['fill_verified']}/{counts['fill_expected']} component fills verified; {counts['legends']} compact legends created. "
             f"{len(issues)} diagnostic warnings. Use Save XPS diagnostic report in the companion. "
-            "Combined panel geometry and peak annotations remain unsupported.")
+            "Combined panel geometry remains unsupported. Peak annotation objects created: " + str(counts.get("annotations",0)) + ".")
 
 def validate(p):
     if isinstance(p,dict) and p.get('schema')=='plotbench.graph.v1' and p.get('module')=='XPS': return validate_xps(p)
@@ -626,6 +657,17 @@ def export(p):
     if p.get("module")=="XPS":return export_xps(p)
     return export_xrd(p)
 
+def choose_origin_project():
+    # Always ask locally, even when companion approval is skipped.
+    import tkinter as tk
+    from tkinter import messagebox
+    root=tk.Tk();root.withdraw();root.attributes("-topmost",True)
+    try:
+        answer=messagebox.askyesnocancel("PlotBench — Origin project",
+            "Use the current Origin project?\n\nYes: add new worksheets and graphs to the current project (start Origin if needed).\nNo: open a separate new Origin instance.\nCancel: do not export.\n\nExisting projects will not be cleared or saved automatically.",parent=root)
+        return None if answer is None else "current" if answer else "new"
+    finally:root.destroy()
+
 def main():
     if os.name=="nt":
         import msvcrt
@@ -635,10 +677,22 @@ def main():
         msg=read_message()
         if msg.get("type")=="ping":
             ready=importlib.util.find_spec("originpro") is not None
-            respond(ready,"PlotBench Connect 2.1 beta / XPS r26 / XRD r43 / FTIR r15 / DRS r18 / TGA r10; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
+            respond(ready,"PlotBench Connect 2.3 beta / XPS r27 / XRD r43 / FTIR r15 / DRS r18 / TGA r10; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
         elif msg.get("type")=="export":
             payload=msg["payload"]
-            respond(True,export(validate_batch(payload) if isinstance(payload,dict) and "graphs" in payload else validate(payload)))
+            validated=validate_batch(payload) if isinstance(payload,dict) and "graphs" in payload else validate(payload)
+            mode=choose_origin_project()
+            if mode is None:
+                respond(False,"Export cancelled; no Origin changes made.")
+                return
+            if mode=="current":
+                import contextlib
+                with contextlib.redirect_stdout(sys.stderr):
+                    import originpro as op
+                    op.attach()
+            # New mode deliberately uses OriginPro's default fresh Application
+            # connection in this one-request host process; never call op.new().
+            respond(True,export(validated))
         else: raise ValueError("Unsupported request")
     except Exception as e:
         respond(False,"Export failed: "+str(e)+"; check Origin for any partially created worksheets or graphs.")

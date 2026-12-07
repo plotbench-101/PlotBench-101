@@ -7,3 +7,6 @@ All processing is local. This is a first usable manual-analysis beta, not parity
 
 ## r2 TIFF import
 Vendored MIT-licensed UTIF.js from Photopea. Classic TIFF decoding is local; largest image directory selected, original pixel dimensions retained. The analysis uses 8-bit display intensity, including for 16-bit TIFF. BigTIFF and unsupported pixel formats are rejected explicitly. Original file data remains in the project.
+
+## r3 calibration
+Conservative bottom-band bright/dark horizontal scale-bar geometry proposals with endpoint tick scoring, candidate cycling, manually entered printed value, editable coordinates, explicit confirmation and 4–16× live pixel magnifier. No OCR yet; no calibration inferred automatically. Test: node modules/sem/test-scale.js.

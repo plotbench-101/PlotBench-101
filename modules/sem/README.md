@@ -10,3 +10,6 @@ Vendored MIT-licensed UTIF.js from Photopea. Classic TIFF decoding is local; lar
 
 ## r3 calibration
 Conservative bottom-band bright/dark horizontal scale-bar geometry proposals with endpoint tick scoring, candidate cycling, manually entered printed value, editable coordinates, explicit confirmation and 4–16× live pixel magnifier. No OCR yet; no calibration inferred automatically. Test: node modules/sem/test-scale.js.
+
+## r4 precision zoom
+Ctrl+wheel zoom anchored under the cursor (5–1600%), normal scroll unchanged, fit reset, and optional docked live magnifier with current trace/overlay outside the main image. Scale calibration retains its floating magnifier when docked view is off. Browser testing still required.

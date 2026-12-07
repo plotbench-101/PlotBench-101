@@ -4,3 +4,6 @@ All processing is local. This is a first usable manual-analysis beta, not parity
 - Automatic preview: Otsu/manual threshold, box smoothing, 8-connected components, exterior image-edge exclusion and area filters. Pores require surface ROI. Rod preview uses projected aspect ratio. Crowded, faceted, low contrast, porous aggregate and grain modes are experimental and explicitly identified; their desktop watershed, multiscale seed, rod skeleton and facet algorithms are not ported. No false claim of equivalent detection.
 - Measurements use polygon projected area/perimeter and Feret-like max/min widths; internal holes and overlap trimming are not yet represented faithfully. Manual selections and automatic proposals must be reviewed. No Origin export in r1; CSV is available. TIFF needs browser-supported decoding or lossless PNG conversion. Automatic detection limited to 4 MP; original resolution manual work up to 16 MP.
 - Test: node modules/sem/test-sem.js. Real-image validation and browser UI tests remain required.
+
+## r2 TIFF import
+Vendored MIT-licensed UTIF.js from Photopea. Classic TIFF decoding is local; largest image directory selected, original pixel dimensions retained. The analysis uses 8-bit display intensity, including for 16-bit TIFF. BigTIFF and unsupported pixel formats are rejected explicitly. Original file data remains in the project.

@@ -10,5 +10,6 @@ function showResults(on){resultPane.hidden=!on;toggle.setAttribute('aria-pressed
 toggle.onclick=()=>showResults(resultPane.hidden);showResults(shown);
 function compactTables(root){for(let table of root.querySelectorAll('table')){let headers=[...table.querySelectorAll('thead th')].map(e=>e.textContent);for(let row of table.querySelectorAll('tbody tr')){for(let [i,cell] of [...row.cells].entries())cell.dataset.metric=headers[i]||'';}}}
 for(let id of ['results','chargeResults']){let root=by(id);new MutationObserver(()=>compactTables(root)).observe(root,{childList:true,subtree:true});compactTables(root);}
+const analysis=by('analysisResult'),right=by('rightAnalysisText');function syncAnalysis(){right.textContent=analysis.textContent;}new MutationObserver(syncAnalysis).observe(analysis,{childList:true,characterData:true,subtree:true});syncAnalysis();
 let plot=by('plot'),timer=0;const update=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(window.Plotly&&plot._fullLayout)Plotly.Plots.resize(plot);},100);};new ResizeObserver(update).observe(plot);
 })();

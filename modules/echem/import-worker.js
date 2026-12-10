@@ -1,0 +1,26 @@
+const number=v=>v==null||String(v).trim()===''?NaN:Number(String(v).trim().replace(',','.'));
+function split(s,d){let a=[],v='',q=false;for(let i=0;i<s.length;i++){let c=s[i];if(c==='"'){if(q&&s[i+1]==='"'){v+='"';i++;}else q=!q;}else if(c===d&&!q){a.push(v);v='';}else v+=c;}a.push(v);return a;}
+function timestamp(d,t){let s=String(d||'').trim(), h=String(t||'').trim().replace(',','.');let m=s.match(/^(\d{1,2})[-./](\d{1,2})[-./](\d{4})$/);if(m)s=m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');let x=Date.parse(s+'T'+h);return Number.isFinite(x)?x/1000:NaN;}
+function parse(rows,name){
+ let caHeader=rows.findIndex(r=>r.some(v=>/chronoamperometry:\s*ca i vs t/i.test(String(v))));if(caHeader>=0){let col=rows[caHeader].findIndex(v=>/ca i vs t/i.test(String(v))),vc=rows[caHeader].findIndex(v=>/ca cell potential/i.test(String(v))),u=rows.findIndex((r,j)=>j>caHeader&&String(r[col]).trim()==='s'&&/^[µμum]?a$/i.test(String(r[col+1]).trim()));if(u<0)throw Error('CA units row missing');let unit=String(rows[u][col+1]).toLowerCase(),scale=/[µμu]a/.test(unit)?1e-6:unit==='ma'?1e-3:1;let meta=rows.find(r=>/^date and time measurement:/i.test(String(r[0]))),start=meta?Date.parse(String(meta[1]).replace(' ','T'))/1000:NaN;let points=rows.slice(u+1).map(r=>({t:number(r[col]),i:number(r[col+1])*scale,cell:vc>=0&&number(r[vc])===number(r[col])?number(r[vc+1]):NaN,v:NaN,cycle:1,clock:start+number(r[col])})).filter(p=>Number.isFinite(p.t)&&Number.isFinite(p.i));if(!points.length)throw Error('No CA points');return {type:'CA',points};}
+ 
+ let hi=rows.findIndex(r=>r.some(v=>/oxygen \(%o2\)|we\(1\)\.current|we\(1\)\.potential|potential applied|current\s*[\[(]|^current$|cell potential|^time\s*[\[(]/i.test(String(v)))&&!String(r[0]).startsWith('#'));
+ if(hi<0)throw Error('No recognized data header');
+ let h=rows[hi].map(v=>String(v||'').trim().toLowerCase()), find=re=>h.findIndex(v=>re.test(v)), gas=find(/oxygen \(%o2\)/)>=0;
+ const read=(r,i)=>number(r[i]), p=[];
+ if(gas){
+ for(let ch=1;ch<=2;ch++){let suffix='ch.'+ch+' main', idx=h.findIndex(v=>v.includes('oxygen (%o2)')&&v.includes(suffix));if(idx<0)continue;let t=h.findIndex(v=>v.includes('dt (s)')&&v.includes(suffix)),date=h.findIndex(v=>v.startsWith('date')&&v.includes(suffix)),clock=h.findIndex(v=>v.startsWith('time')&&v.includes(suffix)),st=h.findIndex(v=>v.startsWith('status')&&v.includes(suffix)),temp=h.findIndex(v=>v.includes('sample temp')&&v.includes('ch.'+ch+' compt')),pr=h.findIndex(v=>v.includes('pressure (mbar)')&&v.includes('ch.'+ch+' compp'));
+ let points=rows.slice(hi+1).map(r=>({t:read(r,t),o:read(r,idx),temp:read(r,temp),p:read(r,pr),clock:timestamp(r[date],r[clock])})).filter((v,i)=>Number.isFinite(v.t)&&Number.isFinite(v.o)&&(st<0||String(rows[hi+1+i][st]).trim()==='OK'));if(points.length)p.push({ch,points});}
+ if(!p.length)throw Error('No valid oxygen readings');return {type:'Gas',channels:p};
+ }
+ let ti=find(/^corrected time/);if(ti<0)ti=find(/^(?:elapsed )?time(?:\s|$|\[|\()/);let ci=find(/we\(1\)\.current|^current(?:\s|$|\[|\()/),vi=find(/we\(1\)\.potential|^potential(?:\s|$|\[|\()/);if(vi<0)vi=find(/potential applied/);let cell=find(/cell potential|cell voltage/),scan=find(/^scan$|^cycle(?: number)?$/),date=find(/^date$/),clock=find(/^time of day$|^clock time$|^timestamp$|^date.time$/);
+ let scale=ci<0?1:/[µμu]a\b/.test(h[ci])?1e-6:/ma\b/.test(h[ci])?1e-3:1;
+ let type=ci<0&&vi>=0||/\bocp\b/i.test(name)?'OCP':scan>=0||/\bcv\b/i.test(name)?'CV':/\blsv\b/i.test(name)?'LSV':/ca[_ .-]|chronoamper/i.test(name)||cell>=0?'CA':vi>=0?'LSV':'CA';
+ let points=rows.slice(hi+1).map(r=>({t:read(r,ti),i:read(r,ci)*scale,v:read(r,vi),cell:read(r,cell),cycle:scan>=0?read(r,scan):1,clock:date>=0&&clock>=0?timestamp(r[date],r[clock]):NaN})).filter(v=>Number.isFinite(v.t)&&(type==='OCP'?Number.isFinite(v.v):Number.isFinite(v.i))&&(!['CV','LSV'].includes(type)||Number.isFinite(v.v)));
+ if(!points.length)throw Error('No numeric rows matched the expected columns: '+h.join(' | '));
+ let zero=points[0].t;points.forEach(v=>v.t-=zero);return {type,points};
+}
+async function load(file){let ab=await file.arrayBuffer();if(/\.(xlsx|xls)$/i.test(file.name)){if(!window.XLSX)throw Error('Excel reader unavailable');let w=XLSX.read(ab,{type:'array'});return w.SheetNames.map(n=>({name:file.name+' / '+n,...parse(XLSX.utils.sheet_to_json(w.Sheets[n],{header:1,defval:''}),file.name)}));}
+ let b=new Uint8Array(ab), enc=b[0]===255&&b[1]===254?'utf-16le':b[0]===254&&b[1]===255?'utf-16be':b[1]===0?'utf-16le':'utf-8';let lines=new TextDecoder(enc).decode(ab).split(/\r?\n/).filter(s=>s.trim());let header=lines.find(s=>!s.startsWith('#')&&/oxygen \(%o2\)|we\(1\)|potential applied|chronoamperometry:/i.test(s))||lines[0];let delim=['\t',';',','].sort((a,b)=>split(header,b).length-split(header,a).length)[0];return [{name:file.name,...parse(lines.map(s=>split(s,delim)),file.name)}];}
+
+self.onmessage=async e=>{try{self.postMessage({ok:true,data:await load(e.data)});}catch(err){self.postMessage({ok:false,error:err.message});}};

@@ -31,7 +31,7 @@ function options(el,items){let old=el.value;el.replaceChildren();for(let d of it
 let openCycleSample=null;
 const dashChoices=[['solid','Solid'],['dash','Dashed'],['dot','Dotted'],['dashdot','Dash-dot'],['longdash','Long dash'],['longdashdot','Long dash-dot']];
 const dashPatterns={solid:'',dash:'9 5',dot:'2 4',dashdot:'9 4 2 4',longdash:'16 6',longdashdot:'16 5 2 5'};
-function sampleFormat(d){if(!d.format){let peers=data.filter(x=>x.type===d.type),i=peers.indexOf(d);d.format={color:colors[i%colors.length],dash:dashChoices[i%dashChoices.length][0],width:null};}return d.format;}
+function sampleFormat(d){if(!d.format){let peers=data.filter(x=>x.type===d.type),i=peers.indexOf(d);d.format={color:colors[i%colors.length],dash:d.type==='CV'?dashChoices[i%dashChoices.length][0]:'solid',width:null};}return d.format;}
 function applySampleStyle(t,d){let f=sampleFormat(d);t.line.dash=f.dash||'solid';t.line.width=f.width>0?f.width:num('line',1.5);if(t.line.dash!=='solid')t.type='scatter';return t;}
 function moveSample(d,target){if(d===target)return;let a=data.indexOf(d),b=data.indexOf(target);if(a<0||b<0)return;data.splice(a,1);data.splice(b,0,d);refresh();}
 let draggingSample=null;

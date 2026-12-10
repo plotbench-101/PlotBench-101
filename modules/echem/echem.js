@@ -29,7 +29,45 @@ async function load(file){let ab=await file.arrayBuffer();if(/\.(xlsx|xls)$/i.te
 async function importFile(file){if(/\.(xlsx|xls)$/i.test(file.name)||!window.Worker)return load(file);return new Promise((resolve,reject)=>{let w;try{w=new Worker('import-worker.js?v=4');}catch(e){load(file).then(resolve,reject);return;}w.onmessage=e=>{w.terminate();e.data.ok?resolve(e.data.data):reject(Error(e.data.error));};w.onerror=()=>{w.terminate();load(file).then(resolve,reject);};w.postMessage(file);});}
 function options(el,items){let old=el.value;el.replaceChildren();for(let d of items){let o=document.createElement('option');o.value=d.id;o.textContent=d.name;el.append(o);}if(items.some(d=>String(d.id)===old))el.value=old;}
 function samples(){let el=$('samples');el.replaceChildren();for(let d of data.filter(d=>d.type===mode||mode==='Gas / FE'&&['CA','Gas'].includes(d.type))){let row=document.createElement('div');row.className='sample';let c=document.createElement('input');c.type='checkbox';c.checked=d.show;c.onchange=()=>{d.show=c.checked;draw();};let n=document.createElement('input');n.type='text';n.value=d.name;n.onchange=()=>{d.name=n.value;refresh();};let b=document.createElement('button');b.textContent='×';b.onclick=()=>{data=data.filter(x=>x!==d);refresh();};row.append(c,n,b);el.append(row);
- if(d.type==='CV'){let wrap=document.createElement('div');wrap.style.gridColumn='1 / -1';let cycles=[...new Set(d.points.map(p=>p.cycle).filter(Number.isFinite))].sort((a,b)=>a-b);let input=document.createElement('input');input.placeholder='All / 15-20 / 18 / 1,5,10';input.value=d.cycles||'';input.style.width='100%';input.onchange=()=>{d.cycles=input.value;draw();};wrap.append(input);let buttons=document.createElement('div');buttons.style.cssText='display:flex;flex-wrap:wrap;gap:3px;margin:5px 0';function repaint(){buttons.replaceChildren();for(let k of cycles){let b=document.createElement('button');b.textContent=k;b.classList.toggle('active',cycleSet(d).includes(k));b.onclick=()=>{let sel=cycleSet(d);d.cycles=(sel.includes(k)?sel.filter(x=>x!==k):[...sel,k]).sort((a,b)=>a-b).join(',')||'none';input.value=d.cycles;repaint();draw();};buttons.append(b);}}input.addEventListener('change',repaint);let all=document.createElement('button');all.textContent='All';all.onclick=()=>{d.cycles='';input.value='';repaint();draw();};let first=document.createElement('button');first.textContent='First + last';first.onclick=()=>{d.cycles=cycles[0]+','+cycles.at(-1);input.value=d.cycles;repaint();draw();};let none=document.createElement('button');none.textContent='Clear';none.onclick=()=>{d.cycles='none';input.value='none';repaint();draw();};let count=document.createElement('div');count.className='hint';count.textContent='Type 18 or 15-20; click cycle buttons to toggle.';wrap.append(all,none,first,count,buttons);row.append(wrap);repaint();}
+
+ if(d.type==='CV'){
+ const cycles=[...new Set(d.points.map(p=>p.cycle).filter(Number.isFinite))].sort((a,b)=>a-b);
+ if(!cycles.length)continue;
+ const wrap=document.createElement('div');wrap.className='cycleControls';wrap.style.gridColumn='1 / -1';
+ const header=document.createElement('div');header.className='cycleHeading';
+ const title=document.createElement('strong');title.textContent='CV cycles';const count=document.createElement('span');count.className='hint';header.append(title,count);wrap.append(header);
+ const selector=document.createElement('select');selector.setAttribute('aria-label','Cycle selection mode');
+ for(const [key,label] of [['all','All cycles'],['single','Single cycle'],['range','Cycle range'],['step','Every nth cycle'],['ends','First + last'],['custom','Custom selection']]){let o=document.createElement('option');o.value=key;o.textContent=label;selector.append(o);}
+ const config=d.cycleConfig||{};let raw=d.cycles||'',m=raw.match(/^(\d+)\s*-\s*(\d+)$/);
+ selector.value=config.mode||(!raw?'all':m?'range':/^\d+$/.test(raw)?'single':'custom');
+ wrap.append(selector);
+ const fields=document.createElement('div');fields.className='cycleFields';wrap.append(fields);
+ function pick(value){let el=document.createElement('select');for(let c of cycles){let o=document.createElement('option');o.value=c;o.textContent=c;el.append(o);}el.value=String(cycles.includes(+value)?+value:cycles[0]);return el;}
+ function field(label,el){let l=document.createElement('label');l.textContent=label;l.append(el);fields.append(l);return el;}
+ function apply(){count.textContent=cycleSet(d).length+' / '+cycles.length+' selected';draw();}
+ function renderFields(commit=false){fields.replaceChildren();let mode=selector.value,prior=d.cycleConfig||{};let cfg={...prior,mode};
+ const set=(expr)=>{d.cycleConfig=cfg;d.cycles=expr;apply();};
+ if(mode==='all'){if(commit)set('');}
+ else if(mode==='ends'){if(commit)set(cycles[0]+','+cycles.at(-1));}
+ else if(mode==='single'){
+ let p=field('Cycle',pick(prior.single??(/^\d+$/.test(raw)?raw:cycles[0])));let slider=document.createElement('input');slider.type='range';slider.min=0;slider.max=cycles.length-1;slider.step=1;slider.value=cycles.indexOf(+p.value);slider.setAttribute('aria-label','Cycle number');fields.append(slider);
+ function update(){cfg.single=+p.value;slider.value=cycles.indexOf(+p.value);set(p.value);}
+ p.onchange=update;slider.oninput=()=>{p.value=String(cycles[+slider.value]);update();};if(commit)update();
+ }else if(mode==='range'){
+ let start=field('From',pick(prior.from??m?.[1]??cycles[0])),end=field('To',pick(prior.to??m?.[2]??cycles.at(-1)));
+ function update(){let a=+start.value,b=+end.value;cfg.from=a;cfg.to=b;set(Math.min(a,b)+'-'+Math.max(a,b));}start.onchange=end.onchange=update;if(commit)update();
+ }else if(mode==='step'){
+ let start=field('Starting cycle',pick(prior.start??cycles[0]));let step=document.createElement('input');step.type='number';step.min=1;step.step=1;step.value=prior.step||5;field('Interval',step);
+ function update(){let n=Math.max(1,Math.floor(+step.value||1)),i=cycles.indexOf(+start.value);cfg.start=+start.value;cfg.step=n;step.value=n;set(cycles.slice(i).filter((_,j)=>j%n===0).join(',')||'none');}start.onchange=step.onchange=update;if(commit)update();
+ }else {
+ let input=document.createElement('input');input.type='text';input.placeholder='1, 5, 15-20';input.value=prior.custom??raw;input.setAttribute('aria-label','Custom cycle numbers and ranges');fields.append(input);
+ function update(){cfg.custom=input.value;set(input.value.trim()||'none');}input.onchange=update;input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();update();input.blur();}};if(commit)update();
+ }
+ count.textContent=cycleSet(d).length+' / '+cycles.length+' selected';
+ }
+ selector.onchange=()=>renderFields(true);renderFields();row.append(wrap);
+ }
+
  }options($('caPick'),data.filter(d=>d.type==='CA'));options($('gasPick'),data.filter(d=>d.type==='Gas'));}
 function cycleSet(d){let all=[...new Set(d.points.map(p=>p.cycle).filter(Number.isFinite))];let s=(d.cycles??val('cycles')).trim();if(!s)return all;let ranges=s.split(',').map(x=>x.trim());return all.filter(n=>ranges.some(x=>{let m=x.match(/^(\d+)\s*-\s*(\d+)$/);return m?n>=+m[1]&&n<=+m[2]:x!==''&&n===Number(x);}));}
 function refresh(){for(let b of $('tabs').children)b.classList.toggle('active',b.textContent===mode);$('gasControls').hidden=mode!=='Gas / FE';for(const el of document.querySelectorAll('[data-modes]'))el.hidden=!el.dataset.modes.split('|').includes(mode);samples();syncPotentialSamples();draw();}

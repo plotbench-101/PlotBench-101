@@ -1,0 +1,17 @@
+/* EChem Origin export: full plotted arrays, never the decimated preview. */
+(()=>{
+const by=id=>document.getElementById(id), clean=x=>String(x??'').replace(/[\x00-\x1f]/g,' ').slice(0,512), finite=x=>Number.isFinite(x)?x:null;
+function make(){
+ const layout=by('plot')._fullLayout;if(!layout||!traces.length)throw Error('Load visible data first.');
+ const groups=new Map();let total=0;
+ for(let t of traces){let key=(t.xaxis||'x')+'|'+(t.yaxis||'y');if(!groups.has(key))groups.set(key,[]);let points=[];for(let i=0;i<t.x.length;i++)if(Number.isFinite(t.x[i])&&Number.isFinite(t.y[i]))points.push([t.x[i],t.y[i]]);if(points.length<2)continue;total+=points.length;if(total>2000000)throw Error('Full-resolution export exceeds connector limit of 2 million XY pairs. Export fewer samples or select a shorter data interval.');groups.get(key).push({name:clean(t.name),label:clean(t.name),color:/^#[0-9a-f]{6}$/i.test(t.line?.color)?t.line.color:'#557EBD',display:points,dash:t.line?.dash||'solid',width:Math.max(.1,Math.min(20,t.line?.width||1.5))});}
+ let graphs=[];for(let [key,curves] of groups){if(!curves.length)continue;let [xr,yr]=key.split('|'),xa=layout['xaxis'+xr.slice(1)],ya=layout['yaxis'+yr.slice(1)];let axis=a=>({title:clean(a.title?.text),min:Math.min(...a.range),max:Math.max(...a.range),step:typeof a.dtick==='number'?Math.max(0,a.dtick):0,numbers:a.showticklabels!==false,marks:!!a.ticks,showTitle:!!a.title?.text,line:a.showline!==false});let axes={x:axis(xa),y:axis(ya)};
+ for(let sh of layout.shapes||[]){if(sh.type!=='line'||sh.x0!==sh.x1||!Number.isFinite(sh.x0)||(sh.xref||'x')!==xr||!(sh.yref===yr||sh.yref===yr+' domain'))continue;curves.push({name:'Integration / analysis boundary',label:'Boundary',role:'boundary',color:/^#[0-9a-f]{6}$/i.test(sh.line?.color)?sh.line.color:'#557EBD',display:[[sh.x0,axes.y.min],[sh.x0,axes.y.max]],dash:sh.line?.dash==='dot'?'dot':'dash',width:1});}
+ if(curves.length>50)throw Error('More than 50 curves and boundaries in one panel.');
+ graphs.push({schema:'plotbench.graph.v1',module:'ECHEM',layout:'overlay',combinedWorkbook:true,legendPosition:'right',legendMode:'standard',figure:{title:'EChem '+mode+(groups.size>1?' — panel '+(graphs.length+1):''),width:10,height:7,displayRatio:Math.max(.1,Math.min(10,xa._length/ya._length||1.6)),font:Math.max(8,Math.min(24,Number(by('legendFont').value)||11)),lineWidth:1.5,legend:by('legendVisible').checked,grid:by('grid').checked},axes,curves});}
+ let tables=[];let t=by('chargeResults').querySelector('table')||by('results').querySelector('table');if(t){let headers=[...t.querySelectorAll('thead th')].map(e=>clean(e.textContent));let rows=[...t.querySelectorAll('tbody tr')].map(r=>[...r.cells].map(c=>{let v=c.textContent.trim();return v!==''&&Number.isFinite(Number(v))?Number(v):clean(v);})).filter(r=>r.length===headers.length);if(headers.length&&rows.length)tables.push({name:'EChem analysis results',headers,rows});}
+ if(mode==='CA'){let rows=window.EChemGC?.originRows()||[];if(rows.length)tables.push({name:'GC products and FE',headers:['Sample','Electrode','Product','Initial ppm','Final ppm','Electrons','Net µmol','FE (%)','Rate (µmol/h)','Partial current (mA)','Charge (C)','Polarity'],rows:rows.map(r=>r.map(v=>typeof v==='number'?finite(v):clean(v)))});}
+ return {graphs,tables};
+}
+window.PBOriginModule.install('ECHEM',1,make);
+})();

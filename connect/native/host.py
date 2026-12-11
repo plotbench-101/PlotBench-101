@@ -514,7 +514,7 @@ def export_xrd(p, session=None):
                     w=shared_sheet if shared_sheet is not None else op.new_sheet("w",lname=c["name"].strip() or module+" sample "+str(i))
                     col=shared_col if shared_sheet is not None else 0
                     if shared_sheet is None:w.cols=2 if module=="ECHEM" else 14 if module=="DRS" and "fit" in c else 6
-                    for j,k in enumerate(("raw","processed","display")):
+                    for j,k in enumerate(("display",) if module=="ECHEM" else ("raw","processed","display")):
                         xy=c[k]
                         w.from_list(col+j*2,[v[0] for v in xy],lname=ax["x"]["title"] if module=="ECHEM" else (("Raw wavelength (nm)","Processed "+ax["x"]["title"],"Displayed "+ax["x"]["title"]) if module=="DRS" else ("Raw wavenumber","Processed wavenumber","Displayed wavenumber") if module=="FTIR" else ("Raw "+ax["x"]["title"],"Processed "+ax["x"]["title"],"Displayed "+ax["x"]["title"]) if module=="TGA" else ("Raw 2theta","Processed 2theta","Displayed X") if module=="XRD" else ("Raw X","Processed X","Displayed "+ax["x"]["title"]))[j],axis="X")
                         w.from_list(col+j*2+1,[v[1] for v in xy],lname=c["label"] if module=="ECHEM" else (c["name"]+" raw",c["name"]+" processed",c["label"])[j],axis="Y")

@@ -160,7 +160,7 @@ def export_xps(p):
                             def write_pair(start,xy,lname,xname):
                                 w.from_list(start,[v[0] for v in xy],lname=xname,axis="X")
                                 w.from_list(start+1,[float("nan") if v[1] is None else v[1] for v in xy],lname=lname,axis="Y")
-                            for j,k in enumerate(("display",) if module=="ECHEM" else ("raw","processed","display")):
+                            for j,k in enumerate(("raw","processed","display")):
                                 write_pair(col+j*2,c[k],c["label"] if k=="display" else c["channel"]+" "+k,k.capitalize()+" binding energy (eV)")
                             traces.append(dict(c,group=gi,rng=f"{ref}!({col+5},{col+6})"))
                             if c.get("fill"):
@@ -548,10 +548,10 @@ def export_xrd(p, session=None):
                     except Exception:k=i
                     r,g,b=(int(c["color"][n:n+2],16) for n in (1,3,5))
                     safe(f"layer.plot{k}.color=color({r},{g},{b});","Curve color "+str(i))
-                    safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -w "+str(round(500*max(.1,min(20,(c.get("width",f["lineWidth"]) if module=="ECHEM" else f["lineWidth"]))))+"; set rr -pf 0;}","Curve width "+str(i))
+                    safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -w "+str(round(500*max(.1,min(20,c.get("width",f["lineWidth"]) if module=="ECHEM" else f["lineWidth"]))))+"; set rr -pf 0;}","Curve width "+str(i))
                     if c.get("role") not in ("fit","boundary"):entries.append((k,c["label"]))
                     del plot
-                if len(traces)>1 and not (module=="DRS" and p.get("graphKind")=="tauc") and not any(c.get("role")=="fit" or c.get("dash") or c.get("scatter") for _,c in traces):
+                if module!="ECHEM" and len(traces)>1 and not (module=="DRS" and p.get("graphKind")=="tauc") and not any(c.get("role")=="fit" or c.get("dash") or c.get("scatter") for _,c in traces):
                     if safe(f"layer -g 1 {len(traces)};","Group spectra"):
                         safe("{range rr=["+gn+"]1!1; set rr -gm 1;}","Independent group edit mode")
                         safe("layer.plot=1; set %C -gm 1;","Independent group fallback")

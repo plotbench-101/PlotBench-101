@@ -160,7 +160,7 @@ def export_xps(p):
                             def write_pair(start,xy,lname,xname):
                                 w.from_list(start,[v[0] for v in xy],lname=xname,axis="X")
                                 w.from_list(start+1,[float("nan") if v[1] is None else v[1] for v in xy],lname=lname,axis="Y")
-                            for j,k in enumerate(("raw","processed","display")):
+                            for j,k in enumerate(("display",) if module=="ECHEM" else ("raw","processed","display")):
                                 write_pair(col+j*2,c[k],c["label"] if k=="display" else c["channel"]+" "+k,k.capitalize()+" binding energy (eV)")
                             traces.append(dict(c,group=gi,rng=f"{ref}!({col+5},{col+6})"))
                             if c.get("fill"):
@@ -422,7 +422,7 @@ def export_xps(p):
 
 def validate(p):
     if isinstance(p,dict) and p.get('schema')=='plotbench.graph.v1' and p.get('module')=='XPS': return validate_xps(p)
-    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module") not in ("XRD","FTIR","DRS","TGA","MAGNETIC","PL","EMERSON","BET","XRF","DATAEXTRACT"): raise ValueError("Unsupported graph schema")
+    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module") not in ("XRD","FTIR","DRS","TGA","MAGNETIC","PL","EMERSON","BET","XRF","DATAEXTRACT","ECHEM"): raise ValueError("Unsupported graph schema")
     if p.get("layout") not in {"manual","auto","overlay","focus"}: raise ValueError("Unsupported plot layout")
     curves=p["curves"]
     if not isinstance(curves,list) or not 1<=len(curves)<=50: raise ValueError("Expected 1–50 curves")
@@ -430,7 +430,7 @@ def validate(p):
     for c in curves:
         label(c["name"]);label(c["label"])
         if not re.fullmatch(r"#[0-9a-fA-F]{6}",c["color"]): raise ValueError("Invalid color")
-        for key in ("raw","processed","display"):
+        for key in (("display",) if p["module"]=="ECHEM" else ("raw","processed","display")):
             pts=c[key]
             if not isinstance(pts,list) or len(pts)<2: raise ValueError("Empty curve")
             count+=len(pts)
@@ -438,6 +438,11 @@ def validate(p):
             for pt in pts:
                 if not isinstance(pt,list) or len(pt)!=2: raise ValueError("Invalid XY pair")
                 number(pt[0]);number(pt[1])
+    if p["module"]=="ECHEM":
+        for c in curves:
+            if c.get("dash","solid") not in ("solid","dash","dot","dashdot","longdash","longdashdot"):raise ValueError("Invalid EChem line style")
+            if not 0.1<=number(c.get("width",1.5))<=20:raise ValueError("Invalid EChem line width")
+            if c.get("role","sample") not in ("sample","boundary"):raise ValueError("Invalid EChem curve role")
     if p["module"]=="DRS":
         if p.get("legendPosition","above") not in ("above","right","hidden"):raise ValueError("Invalid legend position")
         if p.get("graphKind") not in ("optical","tauc","original","km"):raise ValueError("Invalid DRS graph kind")
@@ -487,7 +492,7 @@ def export_xrd(p, session=None):
     """XPS r26 page/label method adapted to editable diffraction curves."""
     import contextlib, gc, datetime
     from pathlib import Path
-    module=p["module"];revision={"XRD":45,"FTIR":17,"DRS":18,"TGA":11,"MAGNETIC":3,"PL":12,"EMERSON":8,"BET":5,"XRF":4,"DATAEXTRACT":10}[module]
+    module=p["module"];revision={"XRD":45,"FTIR":17,"DRS":18,"TGA":11,"MAGNETIC":3,"PL":12,"EMERSON":8,"BET":5,"XRF":4,"DATAEXTRACT":10,"ECHEM":1}[module]
     report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/f"last-{module.lower()}-export-diagnostic.txt"
     report=[f"PlotBench Connect 2.2 beta | {module} r{revision}","No sample names or scientific data included.",datetime.datetime.now(datetime.timezone.utc).isoformat()]
     issues=set()
@@ -504,23 +509,23 @@ def export_xrd(p, session=None):
                 shared_sheet=None; shared_col=0
                 if p.get("combinedWorkbook") is True:
                     shared_sheet=op.new_sheet("w",lname=(f["title"] or module)+" (plotted data)")
-                    shared_sheet.cols=sum(14 if "fit" in c else 6 for c in p["curves"])
+                    shared_sheet.cols=sum(2 if module=="ECHEM" else 14 if "fit" in c else 6 for c in p["curves"])
                 for i,c in enumerate(p["curves"],1):
                     w=shared_sheet if shared_sheet is not None else op.new_sheet("w",lname=c["name"].strip() or module+" sample "+str(i))
                     col=shared_col if shared_sheet is not None else 0
-                    if shared_sheet is None:w.cols=14 if module=="DRS" and "fit" in c else 6
+                    if shared_sheet is None:w.cols=2 if module=="ECHEM" else 14 if module=="DRS" and "fit" in c else 6
                     for j,k in enumerate(("raw","processed","display")):
                         xy=c[k]
-                        w.from_list(col+j*2,[v[0] for v in xy],lname=(("Raw wavelength (nm)","Processed "+ax["x"]["title"],"Displayed "+ax["x"]["title"]) if module=="DRS" else ("Raw wavenumber","Processed wavenumber","Displayed wavenumber") if module=="FTIR" else ("Raw "+ax["x"]["title"],"Processed "+ax["x"]["title"],"Displayed "+ax["x"]["title"]) if module=="TGA" else ("Raw 2theta","Processed 2theta","Displayed X") if module=="XRD" else ("Raw X","Processed X","Displayed "+ax["x"]["title"]))[j],axis="X")
-                        w.from_list(col+j*2+1,[v[1] for v in xy],lname=(c["name"]+" raw",c["name"]+" processed",c["label"])[j],axis="Y")
+                        w.from_list(col+j*2,[v[0] for v in xy],lname=ax["x"]["title"] if module=="ECHEM" else (("Raw wavelength (nm)","Processed "+ax["x"]["title"],"Displayed "+ax["x"]["title"]) if module=="DRS" else ("Raw wavenumber","Processed wavenumber","Displayed wavenumber") if module=="FTIR" else ("Raw "+ax["x"]["title"],"Processed "+ax["x"]["title"],"Displayed "+ax["x"]["title"]) if module=="TGA" else ("Raw 2theta","Processed 2theta","Displayed X") if module=="XRD" else ("Raw X","Processed X","Displayed "+ax["x"]["title"]))[j],axis="X")
+                        w.from_list(col+j*2+1,[v[1] for v in xy],lname=c["label"] if module=="ECHEM" else (c["name"]+" raw",c["name"]+" processed",c["label"])[j],axis="Y")
                     if module=="DRS" and c.get("role")=="fit":
                         w.from_list(col,[v[0] for v in c["display"]],lname="Fit photon energy (eV)",axis="X")
                         w.from_list(col+1,[v[1] for v in c["display"]],lname="Linear fit",axis="Y")
                     if module=="DRS" and "fit" in c:
                         fit=c["fit"]
                         for fi,(fk,fl) in enumerate((("eg","Eg (eV)"),("model","Tauc exponent"),("lo","Fit start (eV)"),("hi","Fit end (eV)"),("m","Slope"),("b","Intercept"),("r2","R squared"),("points","Fit points")),6):w.from_list(col+fi,[fit[fk]],lname=c["name"]+" "+fl)
-                    traces.append((w.lt_range(False)+f"!({col+5},{col+6})",c))
-                    shared_col+=14 if "fit" in c else 6
+                    traces.append((w.lt_range(False)+(f"!({col+1},{col+2})" if module=="ECHEM" else f"!({col+5},{col+6})"),c))
+                    shared_col+=2 if module=="ECHEM" else 14 if "fit" in c else 6
                     del w
                 if shared_sheet is not None:del shared_sheet
                 gc.collect()
@@ -543,8 +548,8 @@ def export_xrd(p, session=None):
                     except Exception:k=i
                     r,g,b=(int(c["color"][n:n+2],16) for n in (1,3,5))
                     safe(f"layer.plot{k}.color=color({r},{g},{b});","Curve color "+str(i))
-                    safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -w "+str(round(500*max(.1,min(20,f["lineWidth"]))))+"; set rr -pf 0;}","Curve width "+str(i))
-                    if c.get("role")!="fit":entries.append((k,c["label"]))
+                    safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -w "+str(round(500*max(.1,min(20,(c.get("width",f["lineWidth"]) if module=="ECHEM" else f["lineWidth"]))))+"; set rr -pf 0;}","Curve width "+str(i))
+                    if c.get("role") not in ("fit","boundary"):entries.append((k,c["label"]))
                     del plot
                 if len(traces)>1 and not (module=="DRS" and p.get("graphKind")=="tauc") and not any(c.get("role")=="fit" or c.get("dash") or c.get("scatter") for _,c in traces):
                     if safe(f"layer -g 1 {len(traces)};","Group spectra"):
@@ -556,7 +561,10 @@ def export_xrd(p, session=None):
                             safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -w "+str(round(500*max(.1,min(20,f["lineWidth"]))))+"; set rr -pf 0;}","Restore individual line style "+str(k))
                 if module!="XRD":
                     for k,(_,c) in enumerate(traces,1):
-                        if c.get("role")=="fit" or c.get("dash"):safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -d 1;}","Dashed fit "+str(k))
+                        if module=="ECHEM":
+                            style={"solid":0,"dash":1,"dot":2,"dashdot":3,"longdash":1,"longdashdot":3}[c.get("dash","solid")]
+                            safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -d "+str(style)+";}","EChem line style "+str(k))
+                        elif c.get("role")=="fit" or c.get("dash"):safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -d 1;}","Dashed fit "+str(k))
                 if not f["legend"] or p.get("legendPosition")=="hidden" or p.get("legendMode","standard")!="standard":entries=[]
                 geom=xrd_page_geometry(f.get("aspectRatio",f["displayRatio"]),f["font"],[s for _,s in entries],f["title"],ax)
                 right_legend=p.get("legendPosition")=="right" and bool(entries)
@@ -638,7 +646,7 @@ def validate_batch(p):
     for g in graphs:
         if not isinstance(g,dict) or g.get("module")!=p["module"] or "graphs" in g:raise ValueError("Invalid graph member")
         validate(g)
-        total+=sum(len(c[k]) for c in g["curves"] for k in ("raw","processed","display"))
+        total+=sum(len(c[k]) for c in g["curves"] for k in (("display",) if p["module"]=="ECHEM" else ("raw","processed","display")))
     if total>MAX_POINTS:raise ValueError("Batch exceeds two million point pairs")
     rows=p.get("analysisRows",[])
     if not isinstance(rows,list) or len(rows)>10000:raise ValueError("Invalid analysis rows")
@@ -726,7 +734,7 @@ def main():
         msg=read_message()
         if msg.get("type")=="ping":
             ready=importlib.util.find_spec("originpro") is not None
-            respond(ready,"PlotBench Connect 2.5 beta / XPS r29 / XRD r45 / FTIR r17 / DRS r18 / TGA r10; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
+            respond(ready,"PlotBench Connect 2.6 beta / EChem r1 / XPS r29 / XRD r45 / FTIR r17 / DRS r18 / TGA r10; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
         elif msg.get("type")=="export":
             payload=msg["payload"]
             validated=validate_batch(payload) if isinstance(payload,dict) and "graphs" in payload else validate(payload)

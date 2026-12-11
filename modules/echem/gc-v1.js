@@ -72,9 +72,9 @@ function renderResults(){if(mode!=='CA')return;let d=selected();if(!d)return;let
 
 
 function reportColor(d){let c=traces.find(t=>t.pbSampleId===d.id)?.line?.color||sampleFormat(d).color;return /^#[0-9a-f]{6}$/i.test(c)?c:'#557EBD';}
-const rf=x=>Number.isFinite(x)?Number(x.toPrecision(6)).toString():'—';
+const rf=x=>Number.isFinite(x)?(x!==0&&Math.abs(x)<.01?x.toExponential(2).replace('e',' × 10^'):x.toFixed(2)):'—';
 const txt=x=>({t:'text',v:String(x)}), seq=(...v)=>({t:'seq',v}), sub=(a,b)=>({t:'sub',a:txt(a),b:txt(b)}), sup=(a,b)=>({t:'sup',a:txt(a),b:txt(b)}), frac=(a,b)=>({t:'frac',a,b});
-function sci(x){if(!Number.isFinite(x))return txt('—');if(x===0)return txt('0');let [m,e]=x.toExponential(5).split('e');return seq(txt(Number(m)+' × '),sup('10',String(Number(e)).replace('-','−')));}
+function sci(x){if(!Number.isFinite(x))return txt('—');if(x===0)return txt('0');let [m,e]=x.toExponential(2).split('e');return seq(txt(m+' × '),sup('10',String(Number(e)).replace('-','−')));}
 function formulaName(n){return String(n).replace(/[0-9]/g,c=>'₀₁₂₃₄₅₆₇₈₉'[Number(c)]);}
 function reportBlocks(m){let q=m.q,out=[],h=(v,level=2,color)=>out.push({kind:'heading',v,level,color}),p=v=>out.push({kind:'text',v}),table=(headers,rows)=>out.push({kind:'table',headers,rows}),eq=v=>out.push({kind:'equation',v}),result=v=>out.push({kind:'result',v});
  h('GC product analysis',1);h(m.d.name,1,reportColor(m.d));p('Sealed batch headspace · gas-phase inventory change');h('1. Charge integration');
@@ -84,11 +84,11 @@ function reportBlocks(m){let q=m.q,out=[],h=(v,level=2,color)=>out.push({kind:'h
  if(!entered.length)p('No product concentrations entered.');
  for(let [j,x] of entered.entries()){let label=formulaName(x.name);h(n+'.'+(j+1)+'  '+label,3);table(['Initial concentration (ppmv)','Final concentration (ppmv)','Electrons per molecule'],[[rf(x.initial),rf(x.final),rf(x.z)]]);
  if(Number.isFinite(x.n)){p('Product amount — ideal gas law');eq(seq(sub('n','i'),txt(' = '),frac(seq(sub('y','i'),txt(' P V')),txt('R T'))));
- eq(seq(sub('n','final'),txt(' = '),frac(seq(txt(rf(x.final)+' × '),sup('10','−6'),txt(' × '+rf(a.P)+' × '),sci(a.V)),txt(rf(R)+' × '+rf(a.T))),txt(' mol')));
- if(x.initial!==0){eq(seq(sub('n','initial'),txt(' = '),frac(seq(txt(rf(x.initial)+' × '),sup('10','−6'),txt(' × '+rf(a.Pi)+' × '),sci(a.V)),txt(rf(R)+' × '+rf(a.Ti))),txt(' mol')));}
+ eq(seq(sub('n','final'),txt(' = '),frac(seq(txt(rf(x.final)+' × '),sup('10','−6'),txt(' × '+rf(a.P)+' × '),sci(a.V)),txt(String(R)+' × '+rf(a.T))),txt(' mol')));
+ if(x.initial!==0){eq(seq(sub('n','initial'),txt(' = '),frac(seq(txt(rf(x.initial)+' × '),sup('10','−6'),txt(' × '+rf(a.Pi)+' × '),sci(a.V)),txt(String(R)+' × '+rf(a.Ti))),txt(' mol')));}
  eq(seq(sub('Δn',label),txt(' = '),sub('n','final'),txt(' − '),sub('n','initial'),txt(' = '+rf(x.nf)+' − '+rf(x.ni)+' µmol')));
  result('Net gas-phase amount: '+rf(x.n)+' µmol');}else p('Product amount unavailable: '+(x.note||'Check gas conditions.'));
- p('Faradaic efficiency');if(Number.isFinite(x.fe)){eq(seq(sub('FE',label),txt(' = '),frac(txt('z F n'),txt('|Q|')),txt(' × 100%')));eq(seq(txt('= '),frac(seq(txt(rf(x.z)+' × '+rf(F)+' × '),sci(x.n*1e-6)),txt(rf(a.Q))),txt(' × 100%')));result('Faradaic efficiency: '+feFmt(x.fe));}else p('FE unavailable: '+(x.feReason||'Missing valid charge or reaction stoichiometry')+'.');
+ p('Faradaic efficiency');if(Number.isFinite(x.fe)){eq(seq(sub('FE',label),txt(' = '),frac(txt('z F n'),txt('|Q|')),txt(' × 100%')));eq(seq(txt('= '),frac(seq(txt(rf(x.z)+' × '+String(F)+' × '),sci(x.n*1e-6)),txt(rf(a.Q))),txt(' × 100%')));result('Faradaic efficiency: '+feFmt(x.fe));}else p('FE unavailable: '+(x.feReason||'Missing valid charge or reaction stoichiometry')+'.');
  if(Number.isFinite(x.rate)){p('Production rate');eq(seq(sub('r',label),txt(' = '),frac(txt('Δn'),txt('t')),txt(' = '),frac(txt(rf(x.n)),txt(rf(q.dt/3600))),txt(' µmol h⁻¹')));result('Production rate: '+rf(x.rate)+' µmol h⁻¹');}if(Number.isFinite(x.partial))p('Partial current: '+rf(x.partial)+' mA');if(Number.isFinite(x.areaRate))p('Area-normalized rate: '+rf(x.areaRate)+' µmol h⁻¹ cm⁻²');if(Number.isFinite(x.massRate))p('Mass-normalized rate: '+rf(x.massRate)+' µmol h⁻¹ g⁻¹');}
  h(n+'.'+(entered.length+1)+'  Product summary',3);table(['Product','Net amount (µmol)','FE (%)','Rate (µmol/h)'],[...entered.map(x=>[formulaName(x.name),rf(x.n),Number.isFinite(x.fe)?x.fe.toFixed(2):'—',rf(x.rate)]),['Total accounted FE','—',Number.isFinite(a.total)?a.total.toFixed(2):'—','—']]);for(let warning of a.warnings)p('Note: '+warning);}
  h('4. Assumptions and limitations');p('Calibrated ppmv; fixed headspace volume; representative gas composition; no gas sampling losses or flow; negligible dissolved inventory changes. CO₂ has no default FE stoichiometry. Electrode totals are separate. Carbon product electron numbers assume CO₂ reduction. Automatic polarity selects the larger integrated current magnitude; verify that this matches the intended reaction. A denominator below 0.1% of absolute transferred charge is rejected.');return out;}

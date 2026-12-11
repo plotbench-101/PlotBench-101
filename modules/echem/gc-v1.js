@@ -109,13 +109,22 @@ function xml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 
 /* Draw a report-only current plot from the same raw points and physical
    integration coordinates used by gcCharge. No mutation of the live graph. */
+/* Pixel-bounded extrema-preserving report plotting. The charge calculation
+   still uses every original measurement segment. */
+function reportEnvelope(points,project,width){
+ let out=[],bucket=null,prev=-Infinity,segments=0;
+ function flush(){if(!bucket)return;let items=[bucket.first,bucket.min,bucket.max,bucket.last].sort((a,b)=>a.order-b.order),last=-1;for(let p of items)if(p.order!==last){out.push(p);last=p.order;}bucket=null;}
+ function gap(){flush();if(out.length&&out.at(-1)!==null)out.push(null);prev=-Infinity;}
+ for(let j=0;j<points.length;j++){let p=project(points[j],j);if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)){gap();continue;}if(p.x<=prev)gap();else if(prev!==-Infinity)segments++;prev=p.x;p.order=j;let k=Math.max(0,Math.min(width-1,Math.floor(p.pixel)));if(!bucket||bucket.k!==k){flush();bucket={k,first:p,last:p,min:p,max:p};}else{bucket.last=p;if(p.y<bucket.min.y)bucket.min=p;if(p.y>bucket.max.y)bucket.max=p;}}
+ flush();return {points:out,segments};
+}
 function reportPlot(m){
- const d=m.d,q=m.q,div=num('timeUnit',1),unit=({1:'s',60:'min',3600:'h'})[div]||'s',color=reportColor(d),points=bounds(d.points);
+ const d=m.d,q=m.q,div=num('timeUnit',1),unit=({1:'s',60:'min',3600:'h'})[div]||'s',color=reportColor(d),points=bounds(d.points),shift=caShift(d);
  const W=1500,H=780,L=155,R=55,T=50,B=145,ww=W-L-R,hh=H-T-B;
- let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
- for(let p of points){let x=(p.t+caShift(d))/div,y=p.i*1000;if(!Number.isFinite(x)||!Number.isFinite(y))continue;xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);}
- if(!Number.isFinite(xmin)||!Number.isFinite(ymin))throw Error('No finite current points for '+d.name);
- const valid=!q.error&&Number.isFinite(q.start)&&Number.isFinite(q.end)&&Number.isFinite(q.base);
+ let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity,count=0;
+ for(let p of points){let x=(p.t+shift)/div,y=p.i*1000;if(!Number.isFinite(x)||!Number.isFinite(y))continue;count++;xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);}
+ if(count<2)throw Error('Fewer than two finite current points for '+d.name);
+ const valid=!q.error&&Number.isFinite(q.start)&&Number.isFinite(q.end)&&q.end>q.start&&Number.isFinite(q.base);
  if(valid){xmin=Math.min(xmin,q.start/div);xmax=Math.max(xmax,q.end/div);ymin=Math.min(ymin,q.base*1000);ymax=Math.max(ymax,q.base*1000);}
  let dx=(xmax-xmin)*.05||1,dy=(ymax-ymin)*.08||Math.max(.001,Math.abs(ymax)*.05);xmin-=dx;xmax+=dx;ymin-=dy;ymax+=dy;
  const X=x=>L+(x-xmin)/(xmax-xmin)*ww,Y=y=>T+(ymax-y)/(ymax-ymin)*hh;
@@ -125,13 +134,28 @@ function reportPlot(m){
  function tick(v){return v!==0&&Math.abs(v)<.01?v.toExponential(2):Number(v.toFixed(2)).toString();}
  for(let v of ticks(xmin,xmax)){let x=X(v);c.beginPath();c.moveTo(x,T);c.lineTo(x,T+hh);c.stroke();c.textAlign='center';c.fillText(tick(v),x,T+hh+39);}
  for(let v of ticks(ymin,ymax)){let y=Y(v);c.beginPath();c.moveTo(L,y);c.lineTo(L+ww,y);c.stroke();c.textAlign='right';c.fillText(tick(v),L-15,y+9);}
+ const reduced=reportEnvelope(points,p=>{let x=(p.t+shift)/div;return {x,y:p.i*1000,pixel:X(x)-L};},ww);
+ if(!reduced.segments)throw Error('No increasing-time current segments for '+d.name);
+ // Render bounded paths, never a multi-million-vertex Canvas path.
  c.save();c.beginPath();c.rect(L,T,ww,hh);c.clip();
- // Fill only the segments accepted by chargeWindow, clipping at exact endpoints.
- if(valid){const lo=q.start,hi=q.end,base=Y(q.base*1000);c.fillStyle=color+'30';c.beginPath();let last=null;for(let j=1;j<points.length;j++){let a=points[j-1],b=points[j],x0=a.t+caShift(d),x1=b.t+caShift(d);if(!Number.isFinite(a.i)||!Number.isFinite(b.i)||!(b.t>a.t)||!(x1>x0)){if(last!==null){c.lineTo(X(last/div),base);c.closePath();last=null;}continue;}let u=Math.max(lo,x0),v=Math.min(hi,x1);if(!(v>u))continue;let y0=(a.i+(b.i-a.i)*(u-x0)/(x1-x0))*1000,y1=(a.i+(b.i-a.i)*(v-x0)/(x1-x0))*1000;if(last!==u){if(last!==null){c.lineTo(X(last/div),base);c.closePath();}c.moveTo(X(u/div),base);c.lineTo(X(u/div),Y(y0));}c.lineTo(X(v/div),Y(y1));last=v;}if(last!==null){c.lineTo(X(last/div),base);c.closePath();}c.fill();
- c.strokeStyle=color;c.lineWidth=2.5;c.setLineDash([12,8]);for(let v of [lo,hi]){c.beginPath();c.moveTo(X(v/div),T);c.lineTo(X(v/div),T+hh);c.stroke();}c.setLineDash([5,7]);c.strokeStyle='#555';c.beginPath();c.moveTo(L,base);c.lineTo(L+ww,base);c.stroke();c.setLineDash([]);}
- c.strokeStyle=color;c.lineWidth=2.6;c.beginPath();let pen=false,lastT=-Infinity;for(let p of points){let x=(p.t+caShift(d))/div,y=p.i*1000;if(!Number.isFinite(x)||!Number.isFinite(y)){pen=false;continue;}if(!pen||p.t<=lastT)c.moveTo(X(x),Y(y));else c.lineTo(X(x),Y(y));pen=true;lastT=p.t;}c.stroke();c.restore();
- c.strokeStyle='#333';c.lineWidth=2;c.strokeRect(L,T,ww,hh);c.fillStyle='#222';c.font='32px Arial';c.textAlign='center';c.fillText((caShift(d)?'Aligned time':'Time')+' ('+unit+')',L+ww/2,H-65);c.save();c.translate(38,T+hh/2);c.rotate(-Math.PI/2);c.fillText('Current (mA)',0,0);c.restore();
+ if(valid){
+  let base=Y(q.base*1000),lo=q.start/div,hi=q.end/div;
+  // Build a per-pixel envelope directly from valid, clipped raw integration
+  // segments so boundary interpolation and missing-data gaps are retained.
+  let run=[],pending=null;
+  function paintRun(){if(run.length<2){run=[];return;}c.beginPath();c.moveTo(X(run[0].x),base);for(let p of run)c.lineTo(X(p.x),Y(p.y));c.lineTo(X(run.at(-1).x),base);c.closePath();c.fill();run=[];}
+  function flushBucket(){if(!pending)return;let list=[pending.first,pending.min,pending.max,pending.last].sort((a,b)=>a.x-b.x);for(let p of list){if(run.length&&run.at(-1).x===p.x&&run.at(-1).y===p.y)continue;run.push(p);if(run.length>=512){let last=run.at(-1);paintRun();run=[last];}}pending=null;}
+  function add(x,y){let k=Math.floor(X(x)-L),p={x,y};if(!pending||pending.k!==k){flushBucket();pending={k,first:p,last:p,min:p,max:p};}else{pending.last=p;if(y<pending.min.y)pending.min=p;if(y>pending.max.y)pending.max=p;}}
+  function endRun(){flushBucket();paintRun();}
+  c.fillStyle=color;c.globalAlpha=.19;let last=null;
+  for(let j=1;j<points.length;j++){let a=points[j-1],b=points[j],x0=(a.t+shift)/div,x1=(b.t+shift)/div;if(!Number.isFinite(a.i)||!Number.isFinite(b.i)||!(b.t>a.t)||!(x1>x0)){endRun();last=null;continue;}let u=Math.max(lo,x0),v=Math.min(hi,x1);if(!(v>u))continue;if(last!==u){endRun();add(u,(a.i+(b.i-a.i)*(u-x0)/(x1-x0))*1000);}add(v,(a.i+(b.i-a.i)*(v-x0)/(x1-x0))*1000);last=v;}
+  endRun();c.globalAlpha=1;c.strokeStyle=color;c.lineWidth=2.5;c.setLineDash([12,8]);for(let v of [lo,hi]){c.beginPath();c.moveTo(X(v),T);c.lineTo(X(v),T+hh);c.stroke();}c.setLineDash([5,7]);c.strokeStyle='#555';c.beginPath();c.moveTo(L,base);c.lineTo(L+ww,base);c.stroke();c.setLineDash([]);
+ }
+ c.strokeStyle=color;c.lineWidth=2.6;let pen=false,last=null,n=0;c.beginPath();for(let p of reduced.points){if(!p){pen=false;continue;}if(!pen)c.moveTo(X(p.x),Y(p.y));else c.lineTo(X(p.x),Y(p.y));pen=true;last=p;if(++n>=512){c.stroke();c.beginPath();c.moveTo(X(last.x),Y(last.y));n=0;}}c.stroke();c.restore();
+ c.strokeStyle='#333';c.lineWidth=2;c.strokeRect(L,T,ww,hh);c.fillStyle='#222';c.font='32px Arial';c.textAlign='center';c.fillText((shift?'Aligned time':'Time')+' ('+unit+')',L+ww/2,H-65);c.save();c.translate(38,T+hh/2);c.rotate(-Math.PI/2);c.fillText('Current (mA)',0,0);c.restore();
  c.font='23px Arial';c.fillStyle='#444';c.fillText(valid?'Shading: integrated current relative to baseline · dashed lines: integration limits':'Integration range unavailable — current trace only',L+ww/2,H-23);
+ // Confirm actual curve-coloured pixels exist before accepting the image.
+ let pixels=c.getImageData(L,T,ww,hh).data, rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)),hits=0;for(let i=0;i<pixels.length;i+=4){if(Math.abs(pixels[i]-rgb[0])<20&&Math.abs(pixels[i+1]-rgb[1])<20&&Math.abs(pixels[i+2]-rgb[2])<20){if(++hits>=8)break;}}if(hits<8)throw Error('Integration plot could not be rendered. No curve pixels detected.');
  return canvas;
 }
 function plotDrawing(i){let cx=5867400,cy=Math.round(cx*780/1500),id=i+1;return '<w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="120"/></w:pPr><w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+id+'" name="Integration plot '+id+'"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="'+id+'" name="Integration plot"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdPlot'+id+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';}

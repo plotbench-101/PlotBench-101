@@ -30,7 +30,17 @@ function parse(rows,name){
 }
 async function load(file){let ab=await file.arrayBuffer();if(/\.(xlsx|xls)$/i.test(file.name)){if(!window.XLSX)throw Error('Excel reader unavailable');let w=XLSX.read(ab,{type:'array'});return w.SheetNames.map(n=>({name:file.name+' / '+n,...parse(XLSX.utils.sheet_to_json(w.Sheets[n],{header:1,defval:''}),file.name)}));}
  let b=new Uint8Array(ab), enc=b[0]===255&&b[1]===254?'utf-16le':b[0]===254&&b[1]===255?'utf-16be':b[1]===0?'utf-16le':'utf-8';let lines=new TextDecoder(enc).decode(ab).split(/\r?\n/).filter(s=>s.trim());let header=lines.find(s=>!s.startsWith('#')&&/oxygen \(%o2\)|we\(1\)|potential applied|chronoamperometry:/i.test(s))||lines[0];let delim=['\t',';',','].sort((a,b)=>split(header,b).length-split(header,a).length)[0];return [{name:file.name,...parse(lines.map(s=>split(s,delim)),file.name)}];}
-async function importFile(file,onStage=()=>{}){const fallback=async()=>{onStage('Processing file in browser');await importPaint();return load(file);};if(!window.Worker)return fallback();return new Promise((resolve,reject)=>{let w;try{w=new Worker('import-worker.js?v=5.33');}catch(e){fallback().then(resolve,reject);return;}let settled=false;function finish(){if(settled)return false;settled=true;w.terminate();return true;}w.onmessage=e=>{if(e.data.stage){onStage(e.data.stage);return;}if(!finish())return;if(e.data.ok)resolve(e.data.data);else if(/\.(xlsx|xls)$/i.test(file.name))fallback().then(resolve,reject);else reject(Error(e.data.error));};w.onerror=()=>{if(finish())fallback().then(resolve,reject);};w.onmessageerror=()=>{if(finish())fallback().then(resolve,reject);};w.postMessage(file);});}
+let activeImportCancel=null,importCancelled=false;
+function abortImport(){importCancelled=true;$('importCancel').disabled=true;$('importStage').textContent='Cancelling import…';activeImportCancel?.();}
+async function importFile(file,onStage=()=>{}){
+ if(!window.Worker)throw Error('Background workers are required for cancellable import.');
+ return new Promise((resolve,reject)=>{let w;try{w=new Worker('import-worker.js?v=5.37');}catch(e){reject(e);return;}let settled=false,points=[];
+ function finish(){if(settled)return false;settled=true;w.terminate();activeImportCancel=null;return true;}
+ activeImportCancel=()=>{if(finish()){points=[];reject(new DOMException('Import cancelled','AbortError'));}};
+ w.onmessage=e=>{if(settled)return;let m=e.data;if(m.stage){onStage(m.stage);return;}if(m.chunk){let a=new Float64Array(m.buffer);for(let i=0;i<m.count*4;i+=4)points.push({t:a[i],i:a[i+1],cell:a[i+2],v:NaN,cycle:1,clock:a[i+3]});return;}if(!finish())return;if(m.ok){for(let d of m.data)if(d.streamed){d.points=points;delete d.streamed;}resolve(m.data);}else{points=[];reject(Error(m.error));}};
+ w.onerror=e=>{if(finish()){points=[];reject(Error(e.message||'Import worker stopped'));}};w.onmessageerror=()=>{if(finish()){points=[];reject(Error('Import worker message failed'));}};w.postMessage(file);
+ });
+}
 function options(el,items){let old=el.value;el.replaceChildren();for(let d of items){let o=document.createElement('option');o.value=d.id;o.textContent=d.name;el.append(o);}if(items.some(d=>String(d.id)===old))el.value=old;}
 let openCycleSample=null;
 const dashChoices=[['solid','Solid'],['dash','Dashed'],['dot','Dotted'],['dashdot','Dash-dot'],['longdash','Long dash'],['longdashdot','Long dash-dot']];
@@ -121,25 +131,25 @@ function importElapsed(seconds){let s=Math.floor(Math.max(0,seconds));return Mat
 $('add').onclick=()=>{if(!importBusy)$('files').click();};
 $('files').onchange=async e=>{
  const files=Array.from(e.target.files||[]);e.target.value='';if(!files.length||importBusy)return;
- importBusy=true;const dialog=$('importDialog'),bar=$('importDialogProgress'),started=performance.now(),errors=[],newTypes=[];let completed=0,successful=0,points=0,phase='files';
+ importBusy=true;importCancelled=false;$('importCancel').hidden=false;$('importCancel').disabled=false;const dialog=$('importDialog'),bar=$('importDialogProgress'),started=performance.now(),errors=[],newTypes=[];let completed=0,successful=0,points=0,phase='files';
  function stage(text){$('importStage').textContent=text;}
  function progress(){let p=phase==='done'?100:Math.floor(95*completed/files.length);bar.value=p;$('importPercent').textContent=p+'%';$('importCount').textContent=completed+' / '+files.length+' files processed';}
  function clock(){let seconds=(performance.now()-started)/1000;$('importElapsed').textContent='Elapsed: '+importElapsed(seconds);}
  $('importFileName').textContent='';$('importDetails').textContent='';$('importErrors').textContent='';$('importClose').hidden=true;$('importDialogTitle').textContent='Importing experimental data';$('importProgress').hidden=true;$('add').disabled=true;$('open').disabled=true;
  dialog.showModal();progress();clock();let timer=setInterval(clock,250);
  try{
-  for(const [i,file] of files.entries()){
-   $('importFileName').textContent=file.name;stage('Reading file '+(i+1)+' of '+files.length);await importPaint();
-   try{let imported=await importFile(file,stage);for(const d of imported){let sample={...d,id:++serial,show:true};data.push(sample);sampleFormat(sample);newTypes.push(d.type);points+=d.points?.length??d.channels?.reduce((a,c)=>a+c.points.length,0)??0;}successful++;$('importDetails').textContent=points.toLocaleString()+' data points imported · '+[...new Set(newTypes)].join(', ');}
-   catch(err){errors.push(file.name+': '+err.message);}
+  for(const [i,file] of files.entries()){if(importCancelled)break;
+   $('importFileName').textContent=file.name;stage('Reading file '+(i+1)+' of '+files.length);await importPaint();if(importCancelled)break;
+   try{let imported=await importFile(file,stage);if(importCancelled)break;for(const d of imported){let sample={...d,id:++serial,show:true};data.push(sample);sampleFormat(sample);newTypes.push(d.type);points+=d.points?.length??d.channels?.reduce((a,c)=>a+c.points.length,0)??0;}successful++;$('importDetails').textContent=points.toLocaleString()+' data points imported · '+[...new Set(newTypes)].join(', ');}
+   catch(err){if(err.name==='AbortError'||importCancelled)break;errors.push(file.name+': '+err.message);}
    completed++;progress();await importPaint();
   }
-  if(newTypes.length){phase='plot';stage('Preparing graph preview');$('importFileName').textContent='';await importPaint();mode=newTypes[0]==='Gas'?'Gas / FE':newTypes[0];await refresh();await homePlot();await importPaint();}
-  phase='done';progress();stage(errors.length?'Import completed with warnings':'Import complete');
+  $('importCancel').hidden=true;if(newTypes.length){projectDirty=true;phase='plot';stage('Preparing graph preview');$('importFileName').textContent='';await importPaint();mode=newTypes[0]==='Gas'?'Gas / FE':newTypes[0];await refresh();await homePlot();await importPaint();}
+  if(!importCancelled){phase='done';progress();}stage(importCancelled?'Import cancelled; completed files retained':errors.length?'Import completed with warnings':'Import complete');
  }catch(err){errors.push('Preparing graph: '+err.message);stage('Import could not be completed');}
- finally{clearInterval(timer);clock();importBusy=false;$('add').disabled=false;$('open').disabled=false;if(errors.length){$('importDialogTitle').textContent=successful?'Import warnings':'Import unsuccessful';$('importErrors').textContent=errors.join('\n');$('importClose').hidden=false;status(errors.join('\n'));}else{dialog.close();}}
+ finally{clearInterval(timer);clock();importBusy=false;$('importCancel').hidden=true;$('add').disabled=false;$('open').disabled=false;if(errors.length){$('importDialogTitle').textContent=successful?'Import warnings':'Import unsuccessful';$('importErrors').textContent=errors.join('\n');$('importClose').hidden=false;status(errors.join('\n'));}else{dialog.close();if(importCancelled)status('Import cancelled. '+successful+' completed file(s) retained.');}}
 };
-$('importDialog').addEventListener('cancel',e=>{if(importBusy)e.preventDefault();});
+$('importCancel').onclick=abortImport;$('importDialog').addEventListener('cancel',e=>{if(importBusy){e.preventDefault();if(!$('importCancel').hidden)abortImport();}});
 $('importClose').onclick=()=>$('importDialog').close();
 $('apply').onclick=draw;async function homePlot(){let plot=$('plot');if(!window.Plotly||!plot._fullLayout)return;clearTimeout(detailTimer);const full=traces.map(t=>{let {pbPoints,...rest}=t;return rest;});let axes=Object.keys(plot._fullLayout).filter(k=>/^[xy]axis\d*$/.test(k));let update=Object.fromEntries(axes.map(k=>[k+'.autorange',true]));for(let k of axes){let lo=Infinity,hi=-Infinity;for(let i=0;i<full.length;i++){let t=full[i];if(plot.data[i]?.visible==='legendonly')continue;let ref=k[0]+k.slice(5);if((t[k[0]+'axis']||k[0])!==ref)continue;let arr=t[k[0]];for(let v of arr)if(Number.isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v);}}if(Number.isFinite(lo)&&Number.isFinite(hi)){let pad=(hi-lo)*.05||Math.max(Math.abs(lo)*.05,.001);update[k+'.range']=[lo-pad,hi+pad];update[k+'.autorange']=false;}}if(mode!=='Gas / FE'&&val('layout')==='panels'&&$('linkPanelZoom').checked){for(let dim of ['x','y']){let ranges=axes.filter(k=>k.startsWith(dim)).map(k=>update[k+'.range']).filter(Boolean);if(ranges.length){let range=[Math.min(...ranges.map(r=>r[0])),Math.max(...ranges.map(r=>r[1]))];for(let k of axes.filter(k=>k.startsWith(dim))){update[k+'.range']=range;update[k+'.autorange']=false;}}}}await Plotly.relayout(plot,update);refreshVisibleDetail();}
 $('fit').onclick=homePlot;$('plotHome').onclick=homePlot;

@@ -638,7 +638,7 @@ def export_xrd(p, session=None):
     return f"{module} r{revision}: {len(traces)} editable curves and worksheets; {len(issues)} diagnostic warnings. Peak and reference annotations not exported."
 
 def validate_batch(p):
-    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module") not in ("DRS","TGA","MAGNETIC","PL","EMERSON","BET","XRF","DATAEXTRACT"):
+    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module") not in ("DRS","TGA","MAGNETIC","PL","EMERSON","BET","XRF","DATAEXTRACT","ECHEM"):
         raise ValueError("Invalid batch")
     graphs=p.get("graphs")
     if not isinstance(graphs,list) or len(graphs)>12 or not (graphs or p.get("tables")):raise ValueError("Expected up to 12 graph packages or data tables")

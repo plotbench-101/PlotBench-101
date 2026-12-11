@@ -1,0 +1,78 @@
+/* Sealed batch headspace GC analysis. All inputs are stored with the CA dataset. */
+(()=>{
+'use strict';
+const by=id=>document.getElementById(id), F=96485.33212,R=8.314462618;
+const presets={we:[['H2',2],['CO',2],['CO2',''],['C2H6',14],['C2H4',12]],ce:[['O2',4],['CO2','']]};
+let side='we',activeId=null,chargeCache=new Map(),reportSample=null;
+const finite=x=>x!==null&&x!==''&&x!==undefined&&Number.isFinite(Number(x)),N=x=>finite(x)?Number(x):NaN,fmt=x=>Number.isFinite(x)?Number(x.toPrecision(7)).toString():'—';
+function config(d){return d.gc||(d.gc={we:defaultSide('we'),ce:defaultSide('ce'),mass:'',area:''});}
+function defaultSide(s){return {volume:'',temp:'25',pressure:'1.01325',initialPressure:'',initialTemp:'',polarity:s==='we'?'negative':'positive',basis:'raw',confirmed:false,products:presets[s].map(([name,z])=>({name,z,initial:'0',ppm:''}))};}
+function selected(){return data.find(d=>d.type==='CA'&&d.id===traces[Number(by('analysisCurve').value)]?.pbSampleId)||data.find(d=>d.type==='CA'&&d.show);}
+function sampleCharge(d){try{return window.EChemAnalysis.gcCharge(d);}catch(e){return {error:e.message};}}
+function calculateSide(c,q,g){
+ const V=N(c.volume)*1e-6,P=N(c.pressure)*1e5,T=N(c.temp)+273.15,Pi=(c.initialPressure===''?N(c.pressure):N(c.initialPressure))*1e5,Ti=(c.initialTemp===''?N(c.temp):N(c.initialTemp))+273.15;
+ const valid=V>0&&P>0&&T>0&&Pi>0&&Ti>0;
+ // WE sign is the recorded instrument current. CE reaction uses the opposite sign.
+ const Q=q.error?NaN:c.basis==='corrected'?(c.polarity==='negative'?-q.neg:q.pos):(c.polarity==='negative'?-q.rawNeg:q.rawPos);
+ let warnings=[];if(!valid)warnings.push('Enter valid headspace volume, absolute pressure and temperature.');
+ if(!c.confirmed)warnings.push('Confirm sealed batch headspace and matching GC / charge interval before reporting FE.');
+ if(q.error)warnings.push(q.error);else if(!(Q>0))warnings.push('No charge of the selected recorded-current polarity.');
+ if(c.basis==='corrected')warnings.push('Baseline-corrected charge is selected; justify this denominator for FE.');
+ const rows=c.products.map(p=>{
+ let final=N(p.ppm),initial=N(p.initial),z=N(p.z),validP=valid&&final>=0&&final<=1e6&&initial>=0&&initial<=1e6;
+ let nf=validP?final*P*V/(R*T):NaN,ni=validP?initial*Pi*V/(R*Ti):NaN,n=nf-ni;
+ let fe=c.confirmed&&Q>0&&z>0&&Number.isInteger(z)&&n>=0?100*z*F*n*1e-6/Q:NaN;
+ let rate=q.dt>0?n/(q.dt/3600):NaN,partial=Number.isFinite(fe)&&q.dt>0?z*F*n*1e-3/q.dt:NaN;
+ let note=!finite(p.ppm)?'Not entered':!validP?'Invalid concentration or conditions':n<0?'Net depletion; no product FE':!(z>0&&Number.isInteger(z))?'Specify reaction electron number for FE':'';
+ return {name:p.name,final,initial,z,n,nf,ni,fe,rate,partial,areaRate:N(g.area)>0?rate/N(g.area):NaN,massRate:N(g.mass)>0?rate/N(g.mass):NaN,note};});
+ const total=rows.filter(x=>Number.isFinite(x.fe)).reduce((a,x)=>a+x.fe,0),hasFE=rows.some(x=>Number.isFinite(x.fe));if(hasFE&&total>100.01)warnings.push('Total FE exceeds 100%; check calibration, charge polarity, interval and gas balance.');
+ if(rows.some(x=>finite(x.final)&&x.note))warnings.push('Some products have missing or invalid stoichiometry or concentrations.');
+ if(c.products.reduce((a,p)=>a+(N(p.ppm)||0),0)>1e6)warnings.push('Sum of entered final concentrations exceeds 1,000,000 ppm.');
+ return {rows,Q,total:hasFE?total:NaN,warnings,V,P,T,Pi,Ti,c};
+}
+function compute(d,q=sampleCharge(d)){let g=config(d);return {d,g,q,we:calculateSide(g.we,q,g),ce:calculateSide(g.ce,q,g)};}
+function elem(tag,text,cls){let e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
+function field(label,value,onchange,type='number'){let l=elem('label',label),i=elem('input');i.type=type;if(type==='number')i.step='any';i.value=value??'';i.onchange=()=>onchange(i.value);l.append(i);return l;}
+function selectField(label,value,choices,onchange){let l=elem('label',label),s=elem('select');for(let [v,t] of choices){let o=elem('option',t);o.value=v;s.append(o);}s.value=value;s.onchange=()=>onchange(s.value);l.append(s);return l;}
+function currentSamples(){return data.filter(d=>d.type==='CA'&&d.show);}
+function refresh(force=false){let d=selected(),panel=by('gcPanel');panel.hidden=mode!=='CA'||!d;by('gcResultsTab').hidden=mode!=='CA';by('gcReportAll').hidden=mode!=='CA';if(mode!=='CA'||!d){by('gcResults').hidden=true;return;}if(force||activeId!==d.id){activeId=d.id;renderInputs(d);}renderResults();}
+function renderInputs(d){let g=config(d),c=g[side],root=by('gcInputs');root.replaceChildren();by('gcSampleName').textContent=d.name;for(let b of by('gcSides').children)b.classList.toggle('active',b.dataset.side===side);
+ const change=(k,v)=>{c[k]=v;renderResults();};
+ let grid=elem('div',undefined,'gcFields');grid.append(field('Headspace (mL)',c.volume,v=>change('volume',v)),field('Temperature (°C)',c.temp,v=>change('temp',v)),field('Absolute pressure (bar)',c.pressure,v=>change('pressure',v)));root.append(grid);
+ let advanced=elem('details'),summary=elem('summary','Conditions & charge basis');advanced.append(summary);
+ let adv=elem('div',undefined,'gcFields');adv.append(field('Initial pressure (bar; optional)',c.initialPressure,v=>change('initialPressure',v)),field('Initial temperature (°C; optional)',c.initialTemp,v=>change('initialTemp',v)),field('Electrode area (cm²)',g.area,v=>{g.area=v;renderResults();}),field('Catalyst mass (g)',g.mass,v=>{g.mass=v;renderResults();}));advanced.append(adv);
+ advanced.append(selectField('Recorded CA current polarity',c.polarity,[['negative','Negative current'],['positive','Positive current']],v=>change('polarity',v)),selectField('FE charge denominator',c.basis,[['raw','Raw polarity-resolved charge'],['corrected','Baseline-corrected polarity charge']],v=>change('basis',v)),elem('p','Choose the recorded current sign corresponding to the reaction. Both compartments share the same circuit current; change the sign convention if required.','hint'));root.append(advanced);
+ let confirmation=elem('label'),check=elem('input');check.type='checkbox';check.checked=c.confirmed;check.onchange=()=>change('confirmed',check.checked);confirmation.append(check,document.createTextNode(' Sealed batch; GC endpoints match integration interval; negligible gas losses'));root.append(confirmation);
+ const table=elem('table',undefined,'gcInputTable'),h=table.createTHead().insertRow();for(let x of ['Product','Initial ppm','Final ppm','e⁻',''])h.append(elem('th',x));let body=table.createTBody();
+ for(let [i,p] of c.products.entries()){let tr=body.insertRow();for(let [key,type] of [['name','text'],['initial','number'],['ppm','number'],['z','number']]){let td=tr.insertCell(),inp=elem('input');inp.type=type;inp.step='any';inp.value=p[key]??'';inp.setAttribute('aria-label',p.name+' '+key);inp.onchange=()=>{p[key]=inp.value;renderResults();};td.append(inp);}let b=elem('button','×');b.title='Remove product';b.onclick=()=>{c.products.splice(i,1);renderInputs(d);renderResults();};tr.insertCell().append(b);}root.append(table);
+ let add=elem('button','+ Product');add.onclick=()=>{c.products.push({name:'CH4',z:side==='we'?8:'',initial:'0',ppm:''});renderInputs(d);renderResults();};root.append(add);
+}
+function rowCells(row,values){values.forEach(x=>row.append(elem('td',x)));}
+function renderResults(){if(mode!=='CA')return;let d=selected();if(!d)return;let all=currentSamples().map(d=>compute(d,chargeCache.get(d.id)||sampleCharge(d)));let active=all.find(x=>x.d.id===d.id)||compute(d);let a=active[side];by('gcCharge').textContent='Charge: '+fmt(a.Q)+' C · '+(a.c.basis==='raw'?'raw':'baseline corrected');by('gcNotice').textContent=a.warnings.join(' ');by('gcTotal').textContent='Total '+side.toUpperCase()+' FE: '+fmt(a.total)+'%';
+ let root=by('gcTable');root.replaceChildren();let tbl=elem('table',undefined,'gcOutputTable'),h=tbl.createTHead().insertRow();for(let x of ['Sample','Electrode','Product','Net amount (µmol)','FE (%)','Rate (µmol/h)','Partial I (mA)'])h.append(elem('th',x));let body=tbl.createTBody();
+ for(let m of all)for(let s of ['we','ce']){let first=true;for(let p of m[s].rows){let tr=body.insertRow();let td=tr.insertCell();if(first){td.append(document.createTextNode(m.d.name+' '));let b=elem('button','?');b.title='Show calculation report';b.onclick=()=>openReport(m.d);td.append(b);first=false;}rowCells(tr,[s.toUpperCase(),p.name,fmt(p.n),fmt(p.fe),fmt(p.rate),fmt(p.partial)]);if(m.d.id===d.id)tr.classList.add('gcActive');}let tr=body.insertRow();rowCells(tr,['',s.toUpperCase(),'Total FE','—',fmt(m[s].total),'—','—']);}root.append(tbl);let preview=by('gcPreview');preview.replaceChildren();for(let p of a.rows){let row=elem('div',undefined,'gcPreviewRow');row.append(elem('span',p.name),elem('span',fmt(p.n)+' µmol'),elem('strong',fmt(p.fe)+'%'));preview.append(row);}
+}
+function reportText(m){let q=m.q,lines=['EChem Studio — GC calculation report','Sample: '+m.d.name,'Dataset ID: '+m.d.id,'Model: sealed, fixed-volume ideal-gas headspace; gas-phase inventory change only.','R = '+R+' J mol⁻¹ K⁻¹; F = '+F+' C mol⁻¹.'];
+ if(q.error)lines.push('Charge: '+q.error);else lines.push('CA integration: '+fmt(q.start)+' to '+fmt(q.end)+' s (aligned time); covered duration '+fmt(q.dt)+' s; '+q.segments+' valid segments.','Trapezoid integration with linear interpolation at interval boundaries and zero crossings. Q = Σ[(I₀ + I₁)/2] Δt.','Raw net charge = '+fmt(q.raw)+' C; positive = '+fmt(q.rawPos)+' C; negative = '+fmt(q.rawNeg)+' C.','Baseline: '+q.baseline+'; '+fmt(q.base*1000)+' mA'+(q.baselineRange?' (window '+q.baselineRange.map(fmt).join(' to ')+' s)':'')+'.','Corrected net charge = '+fmt(q.net)+' C; positive = '+fmt(q.pos)+' C; negative = '+fmt(q.neg)+' C.');
+ for(let s of ['we','ce']){let a=m[s],c=a.c;lines.push('',s==='we'?'WORKING ELECTRODE':'COUNTER ELECTRODE','Headspace: '+fmt(N(c.volume))+' mL; final P = '+fmt(a.P)+' Pa; T = '+fmt(a.T)+' K; initial P = '+fmt(a.Pi)+' Pa; T = '+fmt(a.Ti)+' K.','Charge basis: '+c.basis+'; recorded current polarity: '+c.polarity+'; |Q| = '+fmt(a.Q)+' C.','Sealed headspace / interval confirmed: '+(c.confirmed?'Yes':'No'));
+ for(let p of a.rows){lines.push('',p.name+' — initial '+fmt(p.initial)+' ppmv, final '+fmt(p.final)+' ppmv; z = '+fmt(p.z),'n_final (µmol) = ppm_final × P_final × V / (R × T_final) = '+fmt(p.final)+' × '+fmt(a.P)+' × '+fmt(a.V)+' / ('+R+' × '+fmt(a.T)+') = '+fmt(p.nf),'n_initial (µmol) = '+fmt(p.initial)+' × '+fmt(a.Pi)+' × '+fmt(a.V)+' / ('+R+' × '+fmt(a.Ti)+') = '+fmt(p.ni),'Net gas-phase amount = '+fmt(p.nf)+' − '+fmt(p.ni)+' = '+fmt(p.n)+' µmol.','FE (%) = 100 × z × F × n × 10⁻⁶ / |Q| = 100 × '+fmt(p.z)+' × '+F+' × '+fmt(p.n)+' × 10⁻⁶ / '+fmt(a.Q)+' = '+fmt(p.fe)+'%.','Rate = net amount / (covered seconds / 3600) = '+fmt(p.rate)+' µmol/h. Partial current = '+fmt(p.partial)+' mA.','Area-normalized rate = '+fmt(p.areaRate)+' µmol/h/cm²; mass-normalized rate = '+fmt(p.massRate)+' µmol/h/g.');if(p.note)lines.push(p.note);}
+ lines.push('Total accounted FE = '+fmt(a.total)+'%.',...a.warnings);}
+ lines.push('Assumptions: calibrated ppmv, fixed headspace volume, representative gas composition, no gas sampling losses or flow, negligible dissolved inventory changes. CO₂ has no default FE stoichiometry. WE and CE totals are separate. Electron numbers for carbon products assume CO₂ reduction.');return lines;
+}
+function openReport(d){reportSample=d;let m=compute(d);by('gcReportTitle').textContent=d.name+' — calculation report';by('gcReportText').textContent=reportText(m).join('\n');by('gcReportDialog').showModal();}
+function xml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));}
+// Minimal valid uncompressed OOXML zip, generated locally without a CDN dependency.
+function zip(files){let enc=new TextEncoder(),chunks=[],central=[],offset=0;const crc=b=>{let c=0xffffffff;for(let v of b){c^=v;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;};function bytes(n,fill){let b=new Uint8Array(n),v=new DataView(b.buffer);fill(v);return b;}for(let [name,text] of Object.entries(files)){let n=enc.encode(name),b=enc.encode(text),c=crc(b);let h=bytes(30,v=>{v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint32(14,c,true);v.setUint32(18,b.length,true);v.setUint32(22,b.length,true);v.setUint16(26,n.length,true);});chunks.push(h,n,b);central.push(bytes(46,v=>{v.setUint32(0,0x02014b50,true);v.setUint16(4,20,true);v.setUint16(6,20,true);v.setUint32(16,c,true);v.setUint32(20,b.length,true);v.setUint32(24,b.length,true);v.setUint16(28,n.length,true);v.setUint32(42,offset,true);}),n);offset+=h.length+n.length+b.length;}let size=central.reduce((a,b)=>a+b.length,0);return new Blob([...chunks,...central,bytes(22,v=>{v.setUint32(0,0x06054b50,true);v.setUint16(8,Object.keys(files).length,true);v.setUint16(10,Object.keys(files).length,true);v.setUint32(12,size,true);v.setUint32(16,offset,true);})],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});}
+function docx(samples){let body=samples.map((d,i)=>reportText(compute(d)).map((s,j)=>'<w:p>'+(i&&j===0?'<w:pPr><w:pageBreakBefore/></w:pPr>':'')+'<w:r><w:t xml:space="preserve">'+xml(s)+'</w:t></w:r></w:p>').join('')).join('');let blob=zip({'[Content_Types].xml':'<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>','_rels/.rels':'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>','word/document.xml':'<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+body+'<w:sectPr/></w:body></w:document>'});download(samples.length===1?'EChem-GC-'+samples[0].name.replace(/[^\w.-]/g,'_')+'.docx':'EChem-GC-all-samples.docx',blob,blob.type);}
+by('gcSides').onclick=e=>{let s=e.target.closest('[data-side]')?.dataset.side;if(!s)return;side=s;refresh(true);};
+by('gcResultsTab').onclick=()=>{by('gcResults').hidden=false;by('gcResults').scrollIntoView({block:'nearest'});renderResults();};
+by('gcHideResults').onclick=()=>{by('gcResults').hidden=true;};
+by('gcReportActive').onclick=()=>{let d=selected();if(d)openReport(d);};
+by('gcReportClose').onclick=()=>by('gcReportDialog').close();
+by('gcReportWord').onclick=()=>{if(reportSample)docx([reportSample]);};
+by('gcReportAll').onclick=()=>{let ds=data.filter(d=>d.type==='CA');if(ds.length)docx(ds);};
+by('gcCsv').onclick=()=>{let rows=[['Sample','Electrode','Product','Initial ppm','Final ppm','Electrons','Net µmol','FE %','Rate µmol/h','Partial mA']];for(let d of currentSamples()){let m=compute(d);for(let s of ['we','ce'])for(let p of m[s].rows)rows.push([d.name,s,p.name,p.initial,p.final,p.z,p.n,p.fe,p.rate,p.partial].map(x=>typeof x==='number'&&!Number.isFinite(x)?'':x));}download('EChem-GC.csv',rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(',')).join('\n'),'text/csv');};
+by('analysisCurve').addEventListener('change',()=>refresh(true));new MutationObserver(()=>{chargeCache.clear();refresh();}).observe(by('samples'),{childList:true});
+window.EChemGC={refresh,updateCharge(){chargeCache.clear();refresh();},calculateSide};
+refresh();
+})();

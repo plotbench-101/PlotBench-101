@@ -131,7 +131,7 @@ canvas.addEventListener('pointerdown',e=>{
  if(drag||![0,1,2].includes(e.button))return;if(e.button===0){let hit=axisHit(e);if(hit){chooseAxis(hit);canvas.focus({preventScroll:true});return}axisSelection=null;closeAxisMenu()}let [x,y]=xy(e);if(!inside(x,y)||!plotCurves.length)return;
  e.preventDefault();wheelStamp=0;
  const action=val('pickMode')==='anchors'&&e.button===2?'removeAnchor':e.button===1||e.button===2?'pan':val('pickMode')!=='none'&&mode==='inspect'?'pick':mode;
- drag={x,y,cx:x,cy:y,b:axes.slice(),previous:view?view.slice():null,action,pointer:e.pointerId,scrollTop:$('plotScroll').scrollTop,clientY:e.clientY};
+ drag={x,y,cx:x,cy:y,b:axes.slice(),previous:view?view.slice():null,action,sample:active(),channel:active()?.opts.channel,pickMode:val('pickMode'),pointer:e.pointerId,scrollTop:$('plotScroll').scrollTop,clientY:e.clientY};
  canvas.setPointerCapture(e.pointerId);if(action==='pan')canvas.classList.add('panning');
 });
 canvas.addEventListener('pointermove',e=>{
@@ -148,7 +148,7 @@ function endPlotDrag(e,cancel=false){
  if(!drag||drag.pointer!==e.pointerId)return;
  const [x,y]=xy(e),d=drag;drag=null;canvas.classList.remove('panning');
  if(cancel){view=d.previous;$('plotScroll').scrollTop=d.scrollTop;schedule();return}
- if(d.action==='pick'||d.action==='removeAnchor'){pickGraph(d,x,y);schedule();return;}if(d.action==='zoom'&&Math.abs(x-d.x)>5&&(isRows()||Math.abs(y-d.y)>5)){
+ if(d.action==='pick'||d.action==='removeAnchor'){if(d.pickMode==='anchors'&&(!inside(x,y)||Math.hypot(x-d.x,y-d.y)>5)){schedule();return;}pickGraph(d,x,y);schedule();return;}if(d.action==='zoom'&&Math.abs(x-d.x)>5&&(isRows()||Math.abs(y-d.y)>5)){
   let a=data(x,y,d.b),b=data(d.x,d.y,d.b);
   changeView([Math.min(a[0],b[0]),Math.max(a[0],b[0]),isRows()?d.b[2]:Math.min(a[1],b[1]),isRows()?d.b[3]:Math.max(a[1],b[1])]);
  }else if(d.action==='pan'){
@@ -458,4 +458,4 @@ updateLegendNameControls();$('separateLegendNames').onchange=e=>{separateLegendN
 
 
 $('rescaleRangeY').onclick=()=>{const current=(view||axes),cs=curves();if(!current||!cs.length||isRows())return;const yy=cs.flatMap(c=>c.points.filter(p=>p[0]>=current[0]&&p[0]<=current[1]).map(p=>p[1])).filter(Number.isFinite);if(!yy.length)return;const l=min(yy),h=max(yy),p=(h-l||1)*.07;changeView([current[0],current[1],l-p,h+p]);};$('autoRangeY').onchange=()=>{if(ck('autoRangeY'))$('rescaleRangeY').click();};
-PBProject.register('emerson',{hasData:()=>samples.length>0,validate:p=>!!p&&Array.isArray(p.samples)&&p.samples.every(a=>a&&typeof a.name==='string'&&a.run&&Array.isArray(a.run.channels)&&a.opts),capture:()=>({samples,sel,tab,view:axes?.slice()||view,style,serial,sampleSort,sampleFilter,groupFilter,groupSerial,groups,selectedIds,separateLegendNames,requestedGraphSize,customGraphSize}),restore:(p,controls)=>{samples=p.samples;sel=Math.max(0,Math.min(samples.length-1,p.sel||0));tab=p.tab||'Data';style=p.style||style;serial=p.serial||0;sampleSort=p.sampleSort||'manual';sampleFilter=p.sampleFilter||'';groupFilter=p.groupFilter||'';groupSerial=p.groupSerial||0;groups=p.groups||[];selectedIds=p.selectedIds||new Set();separateLegendNames=!!p.separateLegendNames;requestedGraphSize=p.requestedGraphSize||requestedGraphSize;customGraphSize=p.customGraphSize!==false;history=[];future=[];drag=null;view=null;controls();updateRange();controls();setLayout(false);refresh();syncSelected();view=p.view||null;graphSizeReadout();fitGraphRatio();schedule();}});
+PBProject.register('emerson',{hasData:()=>samples.length>0,validate:p=>!!p&&Array.isArray(p.samples)&&p.samples.every(a=>a&&typeof a.name==='string'&&a.run&&Array.isArray(a.run.channels)&&a.opts),capture:()=>({samples,sel,tab,view:axes?.slice()||view,style,serial,sampleSort,sampleFilter,groupFilter,groupSerial,groups,selectedIds,separateLegendNames,requestedGraphSize,customGraphSize}),restore:(p,controls)=>{endBaselineSession(false);samples=p.samples;sel=Math.max(0,Math.min(samples.length-1,p.sel||0));tab=p.tab||'Data';style=p.style||style;serial=p.serial||0;sampleSort=p.sampleSort||'manual';sampleFilter=p.sampleFilter||'';groupFilter=p.groupFilter||'';groupSerial=p.groupSerial||0;groups=p.groups||[];selectedIds=p.selectedIds||new Set();separateLegendNames=!!p.separateLegendNames;requestedGraphSize=p.requestedGraphSize||requestedGraphSize;customGraphSize=p.customGraphSize!==false;history=[];future=[];drag=null;view=null;controls();updateRange();controls();$('pickMode').value='none';$('pickMode').onchange();setLayout(false);refresh();syncSelected();view=p.view||null;graphSizeReadout();fitGraphRatio();schedule();}});

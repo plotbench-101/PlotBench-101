@@ -6,8 +6,8 @@ const colors=['#2166ac','#d95f02','#238b45','#984ea3','#a6761d','#178a91','#e729
 const status=t=>$('status').textContent=t, esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), max=a=>a.reduce((m,x)=>Math.max(m,x),-Infinity),min=a=>a.reduce((m,x)=>Math.min(m,x),Infinity);
 const active=()=>samples[sel], schedule=()=>{if(frame===null)frame=requestAnimationFrame(()=>{frame=null;draw()})};
 // Scientific processing and view mapping are supplied by emerson-ui.js.
-const layoutMode=()=>val('displayMode'), isRows=()=>['panels','heatmap'].includes(layoutMode()), isFocus=()=>layoutMode()==='focus';
-function setLayout(reset=true){
+const layoutMode=()=>'overlay', isRows=()=>['panels','heatmap'].includes(layoutMode()), isFocus=()=>layoutMode()==='focus';
+function setLayout(reset=true){$('displayMode').value='overlay';$('peakHeight').value=100;$('scrollPlot').checked=false;$('focusGroup').checked=false;
  $('autoSpacing').disabled=!ck('scrollPlot')||!['manual','auto'].includes(layoutMode());
  if(reset){view=null;history=[];future=[]}
  $('rowOptions').hidden=!['manual','auto','panels','heatmap','waterfall'].includes(layoutMode());
@@ -91,7 +91,7 @@ function stackViewport(home,scroll,w,h){
  virtualStack={scale,extentHi,usable,marginTop};
  return [v[0],v[1],lo,hi]
 }
-function draw(){plotCurves=curves();updateLegend(plotCurves);let scroll=$('plotScroll'),home=bounds(plotCurves),useVirtual=scrollableStack(home),w=scroll.clientWidth,h=useVirtual?scroll.clientHeight:plotHeight(plotCurves,scroll.clientHeight);if(w<100||h<100)return;let d=Math.min(devicePixelRatio||1,2,Math.sqrt(24000000/(w*h)));canvas.style.height=h+'px';if(canvas.width!==Math.round(w*d))canvas.width=Math.round(w*d);if(canvas.height!==Math.round(h*d))canvas.height=Math.round(h*d);ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);if(useVirtual){axes=stackViewport(home,scroll,w,h)}else{virtualStack=null;virtualViewKey=null;virtualAnchor=null;scroll.classList.remove('intensityScrollable');$('stackScrollSpace').hidden=true;canvas.classList.remove('virtualStackCanvas');axes=view?(isRows()?[view[0],view[1],home[2],home[3]]:view):home}rect=render(canvas,ctx,w,h,plotCurves,axes).r;updateResults();fixedAxis(axes,rect);drawAxisSelection(ctx,rect);revealSelectedPlot(plotCurves,axes,rect);if(drag&&drag.action==='zoom'){ctx.strokeStyle='#557ebd';ctx.setLineDash([5,4]);ctx.strokeRect(drag.x,drag.y,drag.cx-drag.x,drag.cy-drag.y);ctx.setLineDash([])}}
+function draw(){syncEmChoices();plotCurves=curves();updateLegend(plotCurves);let scroll=$('plotScroll'),home=bounds(plotCurves),useVirtual=scrollableStack(home),w=scroll.clientWidth,h=useVirtual?scroll.clientHeight:plotHeight(plotCurves,scroll.clientHeight);if(w<100||h<100)return;let d=Math.min(devicePixelRatio||1,2,Math.sqrt(24000000/(w*h)));canvas.style.height=h+'px';if(canvas.width!==Math.round(w*d))canvas.width=Math.round(w*d);if(canvas.height!==Math.round(h*d))canvas.height=Math.round(h*d);ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);if(useVirtual){axes=stackViewport(home,scroll,w,h)}else{virtualStack=null;virtualViewKey=null;virtualAnchor=null;scroll.classList.remove('intensityScrollable');$('stackScrollSpace').hidden=true;canvas.classList.remove('virtualStackCanvas');axes=view?(isRows()?[view[0],view[1],home[2],home[3]]:view):home}rect=render(canvas,ctx,w,h,plotCurves,axes).r;updateResults();fixedAxis(axes,rect);drawAxisSelection(ctx,rect);revealSelectedPlot(plotCurves,axes,rect);if(drag&&drag.action==='zoom'){ctx.strokeStyle='#557ebd';ctx.setLineDash([5,4]);ctx.strokeRect(drag.x,drag.y,drag.cx-drag.x,drag.cy-drag.y);ctx.setLineDash([])}}
 function changeView(b){if(!b.every(Number.isFinite)||b[1]<=b[0]||b[3]<=b[2])return;history.push(view?view.slice():null);future=[];view=isRows()?[b[0],b[1],axes[2],axes[3]]:b;schedule()}
 function xy(e){let r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
 function data(x,y,b=axes){return [b[0]+(x-rect.l)/(rect.r-rect.l)*(b[1]-b[0]),b[3]-(y-rect.t)/(rect.b-rect.t)*(b[3]-b[2])]}
@@ -210,13 +210,13 @@ function editLegendLabel(a,labelNode){
 }
 function selectPattern(a,source){
  if(!a)return;
- a=a.owner||a;if(!samples.includes(a))return;sel=samples.indexOf(a);highlightId=a.id;revealHighlight=true;syncSelected();
+ a=a.owner||a;if(!samples.includes(a))return;const changed=a!==active();if(changed)endBaselineSession(false);sel=samples.indexOf(a);highlightId=a.id;revealHighlight=true;syncSelected();if(changed&&!emComparison()){updateRange();history=[];future=[];}
  const list=$('sampleList');
  if(list){for(const row of list.querySelectorAll('.sampleRow')){const chosen=Number(row.dataset.sampleId)===a.id;row.classList.toggle('selected',chosen);row.querySelector('.sampleNameButton')?.setAttribute('aria-pressed',String(chosen));if(chosen&&source==='legend')row.scrollIntoView({block:'nearest',inline:'nearest'})}
  if($('sampleName'))$('sampleName').value=a.name;
  if($('sampleCounter'))$('sampleCounter').textContent=(sel+1)+' / '+samples.length;updateLegendNameControls();
  }else refresh();
- if(!a.visible)status(a.name+' is hidden. Enable its visibility to highlight the curve.');
+ if(!a.visible&&emComparison())status(a.name+' is excluded from comparisons.');
  else status('Selected: '+a.name);
  schedule()
 }
@@ -347,7 +347,7 @@ function wireGroups(){
  groupUI()
 }
 
-function updateRange(){if(samples.length){let lo=Infinity,hi=-Infinity;for(const a of samples){let x=timeX(a.run.t[0],a),y=timeX(a.run.t.at(-1),a);lo=Math.min(lo,x);hi=Math.max(hi,y);}if(val('gasView')==='Run summary'){lo=0;hi=samples.length+1;}for(let id of ['lowSlide','highSlide']){$(id).min=lo;$(id).max=hi;}$('lo').value=$('lowSlide').value=lo;$('hi').value=$('highSlide').value=hi;}view=null;schedule();}
+function updateRange(){if(samples.length){let lo=Infinity,hi=-Infinity;for(const a of (emSource().length?emSource():samples)){let x=timeX(a.run.t[0],a),y=timeX(a.run.t.at(-1),a);lo=Math.min(lo,x);hi=Math.max(hi,y);}if(val('gasView')==='Run summary'){lo=0;hi=samples.length+1;}for(let id of ['lowSlide','highSlide']){$(id).min=lo;$(id).max=hi;}$('lo').value=$('lowSlide').value=lo;$('hi').value=$('highSlide').value=hi;}view=null;schedule();}
 let importingFiles=false;
 function fileKey(name){return String(name).normalize('NFC').toLowerCase()}
 function uniqueSampleName(base){const used=new Set(samples.map(a=>fileKey(a.name)));let name=base,n=2;while(used.has(fileKey(name)))name=base+' ('+(n++)+')';return name}
@@ -458,4 +458,4 @@ updateLegendNameControls();$('separateLegendNames').onchange=e=>{separateLegendN
 
 
 $('rescaleRangeY').onclick=()=>{const current=(view||axes),cs=curves();if(!current||!cs.length||isRows())return;const yy=cs.flatMap(c=>c.points.filter(p=>p[0]>=current[0]&&p[0]<=current[1]).map(p=>p[1])).filter(Number.isFinite);if(!yy.length)return;const l=min(yy),h=max(yy),p=(h-l||1)*.07;changeView([current[0],current[1],l-p,h+p]);};$('autoRangeY').onchange=()=>{if(ck('autoRangeY'))$('rescaleRangeY').click();};
-PBProject.register('emerson',{hasData:()=>samples.length>0,validate:p=>!!p&&Array.isArray(p.samples)&&p.samples.every(a=>a&&typeof a.name==='string'&&a.run&&Array.isArray(a.run.channels)&&a.opts),capture:()=>({samples,sel,tab,view:axes?.slice()||view,style,serial,sampleSort,sampleFilter,groupFilter,groupSerial,groups,selectedIds,separateLegendNames,requestedGraphSize,customGraphSize}),restore:(p,controls)=>{endBaselineSession(false);samples=p.samples;sel=Math.max(0,Math.min(samples.length-1,p.sel||0));tab=p.tab||'Data';style=p.style||style;serial=p.serial||0;sampleSort=p.sampleSort||'manual';sampleFilter=p.sampleFilter||'';groupFilter=p.groupFilter||'';groupSerial=p.groupSerial||0;groups=p.groups||[];selectedIds=p.selectedIds||new Set();separateLegendNames=!!p.separateLegendNames;requestedGraphSize=p.requestedGraphSize||requestedGraphSize;customGraphSize=p.customGraphSize!==false;history=[];future=[];drag=null;view=null;controls();updateRange();controls();$('pickMode').value='none';$('pickMode').onchange();setLayout(false);refresh();syncSelected();view=p.view||null;graphSizeReadout();fitGraphRatio();schedule();}});
+PBProject.register('emerson',{hasData:()=>samples.length>0,validate:p=>!!p&&Array.isArray(p.samples)&&p.samples.every(a=>a&&typeof a.name==='string'&&a.run&&Array.isArray(a.run.channels)&&a.opts),capture:()=>({samples,sel,tab,view:axes?.slice()||view,style,serial,sampleSort,sampleFilter,groupFilter,groupSerial,groups,selectedIds,separateLegendNames,requestedGraphSize,customGraphSize}),restore:(p,controls)=>{endBaselineSession(false);samples=p.samples;sel=Math.max(0,Math.min(samples.length-1,p.sel||0));tab=p.tab||'Data';style=p.style||style;serial=p.serial||0;sampleSort=p.sampleSort||'manual';sampleFilter=p.sampleFilter||'';groupFilter=p.groupFilter||'';groupSerial=p.groupSerial||0;groups=p.groups||[];selectedIds=p.selectedIds||new Set();separateLegendNames=!!p.separateLegendNames;requestedGraphSize=p.requestedGraphSize||requestedGraphSize;customGraphSize=p.customGraphSize!==false;history=[];future=[];drag=null;view=null;controls();setLayout(false);updateRange();controls();$('pickMode').value='none';$('pickMode').onchange();setLayout(false);refresh();syncSelected();view=p.view||null;syncEmChoices();graphSizeReadout();fitGraphRatio();schedule();}});

@@ -9,11 +9,64 @@ function experimentalMetadata(rows,stop){let out={};const patterns=[['date',/^(?
 function channelSummary(points,key,unit){let n=0,lo=Infinity,hi=-Infinity,sum=0;for(let p of points){let v=p[key];if(!Number.isFinite(v))continue;n++;lo=Math.min(lo,v);hi=Math.max(hi,v);sum+=v;}if(!n)return null;return {value:(hi-lo<.005?(sum/n).toFixed(2):lo.toFixed(2)+' – '+hi.toFixed(2)+' (mean '+(sum/n).toFixed(2)+')')+' '+unit,source:'Imported channel'};}
 function attachExperimental(result,rows,stop){let m=experimentalMetadata(rows,stop),p=result.points||[];for(let [id,key,unit] of [['applied','applied','V'],['working','measured','V'],['cell','cell','V'],['temperature','temp','°C']]){let v=channelSummary(p,key,unit);if(v){if(m[id])m[id+'Header']=m[id];m[id]=v;}}result.experimentalImported=m;return result;}
 
+
+// Two-row potentiostat exports: explicit technique label, followed by physical units.
+function shortSeries(rows){
+ const norm=v=>String(v??'').trim().replace(/\s+/g,' '), unit=v=>norm(v).toLowerCase().replace(/μ|µ/g,'u');
+ const currentScale={a:1,ma:1e-3,ua:1e-6,na:1e-9}, timeScale={s:1,ms:1e-3,min:60,h:3600}, voltageScale={v:1,mv:1e-3};
+ const series=[];
+ for(let j=0;j<Math.min(rows.length-1,200);j++){
+  let h=rows[j],u=rows[j+1];
+  for(let k=0;k<h.length;k++){
+   let label=norm(h[k]),kind=/^(?:chronoamperometry:\s*)?ca i vs t$/i.test(label)?'CA':/^lsv i vs e$/i.test(label)?'LSV':/^cv i vs e$/i.test(label)?'CV':/^ca cell potential$/i.test(label)?'cell':/^ca measured we potential$/i.test(label)?'measured':null;
+   if(!kind)continue;
+   let xs=(kind==='LSV'||kind==='CV'?voltageScale:timeScale)[unit(u[k])],ys=(['CA','LSV','CV'].includes(kind)?currentScale:voltageScale)[unit(u[k+1])];
+   if(!xs||!ys)throw Error('Unsupported or missing units for '+label);
+   let points=[];for(let r of rows.slice(j+2)){let x=number(r[k])*xs,y=number(r[k+1])*ys;if(Number.isFinite(x)&&Number.isFinite(y))points.push([x,y]);}
+   if(!points.length)throw Error('No numeric rows for '+label);
+   series.push({kind,points,header:j});
+  }
+  if(series.length)break;
+ }
+ return series;
+}
+function shortMeasurement(s,rows){
+ let points=s.points.map(([x,y])=>({t:s.kind==='CA'?x:NaN,i:y,v:s.kind==='CA'?NaN:x,cell:NaN,measured:NaN,cycle:1,clock:NaN}));
+ return attachExperimental({type:s.kind,points},rows,s.header);
+}
+function mergeShortVoltage(d,voltage){
+ if(d.type!=='CA')return;
+ for(let s of voltage){
+  let byTime=new Map(s.points);for(let q of d.points){if(byTime.has(q.t))q[s.kind]=byTime.get(q.t);}
+  let summary=channelSummary(d.points,s.kind,'V');if(summary)d.experimentalImported[s.kind==='measured'?'working':'cell']=summary;
+ }
+}
+function parseWorkbook(w,fileName,onSheet=()=>{}){
+ let output=[],warnings=[],voltage=[],shortCA=[];
+ for(let [i,n] of w.SheetNames.entries()){
+  onSheet(i,w.SheetNames.length);
+  let rows=XLSX.utils.sheet_to_json(w.Sheets[n],{header:1,defval:''});
+  if(!rows.some(r=>r.some(v=>String(v??'').trim())))continue;
+  try{
+   // Keep the legacy prefixed format on its existing parser.
+   let ss=rows.some(r=>r.some(v=>/chronoamperometry:\s*ca i vs t/i.test(String(v))))?[]:shortSeries(rows);
+   if(ss.length){
+    for(let s of ss){if(['cell','measured'].includes(s.kind)){voltage.push({...s,sheet:n});continue;}let d={name:fileName+' / '+n,...shortMeasurement(s,rows)};output.push(d);if(s.kind==='CA')shortCA.push(d);}
+   }else output.push({name:fileName+' / '+n,...parse(rows,fileName)});
+  }catch(e){warnings.push(n+': '+e.message);}
+ }
+ if(shortCA.length===1){mergeShortVoltage(shortCA[0],voltage);}
+ else if(voltage.length)warnings.push('Voltage sheets not merged: expected exactly one matching CA current measurement.');
+ if(!output.length)throw Error(warnings.join('; ')||'No recognized data header');
+ if(warnings.length)output[0].importWarnings=warnings;
+ return output;
+}
+
 function parse(rows,name){
  let caHeader=rows.findIndex(r=>r.some(v=>/chronoamperometry:\s*ca i vs t/i.test(String(v))));if(caHeader>=0){let col=rows[caHeader].findIndex(v=>/ca i vs t/i.test(String(v))),vc=rows[caHeader].findIndex(v=>/ca cell potential/i.test(String(v))),u=rows.findIndex((r,j)=>j>caHeader&&String(r[col]).trim()==='s'&&/^[µμum]?a$/i.test(String(r[col+1]).trim()));if(u<0)throw Error('CA units row missing');let unit=String(rows[u][col+1]).toLowerCase(),scale=/[µμu]a/.test(unit)?1e-6:unit==='ma'?1e-3:1;let meta=rows.find(r=>/^date and time measurement:/i.test(String(r[0]))),start=meta?Date.parse(String(meta[1]).replace(' ','T'))/1000:NaN;let points=rows.slice(u+1).map(r=>({t:number(r[col]),i:number(r[col+1])*scale,cell:vc>=0&&number(r[vc])===number(r[col])?number(r[vc+1]):NaN,v:NaN,cycle:1,clock:start+number(r[col])})).filter(p=>Number.isFinite(p.t)&&Number.isFinite(p.i));if(!points.length)throw Error('No CA points');return attachExperimental({type:'CA',points},rows,caHeader);}
  
  let hi=rows.findIndex(r=>r.some(v=>/oxygen \(%o2\)|we\(1\)\.current|we\(1\)\.potential|potential applied|current\s*[\[(]|^current$|cell potential|^time\s*[\[(]/i.test(String(v)))&&!String(r[0]).startsWith('#'));
- if(hi<0)throw Error('No recognized data header');
+ if(hi<0){const ss=shortSeries(rows),m=ss.find(s=>['CA','LSV','CV'].includes(s.kind));if(m){let d=shortMeasurement(m,rows);mergeShortVoltage(d,ss.filter(s=>['cell','measured'].includes(s.kind)));return d;}throw Error('No recognized data header');}
  let h=rows[hi].map(v=>String(v||'').trim().toLowerCase()), find=re=>h.findIndex(v=>re.test(v)), gas=find(/oxygen \(%o2\)/)>=0;
  const read=(r,i)=>number(r[i]), p=[];
  if(gas){
@@ -28,13 +81,13 @@ function parse(rows,name){
  if(!points.length)throw Error('No numeric rows matched the expected columns: '+h.join(' | '));
  let zero=points[0].t;points.forEach(v=>v.t-=zero);return attachExperimental({type,points},rows,hi);
 }
-async function load(file){let ab=await file.arrayBuffer();if(/\.(xlsx|xls)$/i.test(file.name)){if(!window.XLSX)throw Error('Excel reader unavailable');let w=XLSX.read(ab,{type:'array'});return w.SheetNames.map(n=>({name:file.name+' / '+n,...parse(XLSX.utils.sheet_to_json(w.Sheets[n],{header:1,defval:''}),file.name)}));}
+async function load(file){let ab=await file.arrayBuffer();if(/\.(xlsx|xls)$/i.test(file.name)){if(!window.XLSX)throw Error('Excel reader unavailable');let w=XLSX.read(ab,{type:'array'});return parseWorkbook(w,file.name);}
  let b=new Uint8Array(ab), enc=b[0]===255&&b[1]===254?'utf-16le':b[0]===254&&b[1]===255?'utf-16be':b[1]===0?'utf-16le':'utf-8';let lines=new TextDecoder(enc).decode(ab).split(/\r?\n/).filter(s=>s.trim());let header=lines.find(s=>!s.startsWith('#')&&/oxygen \(%o2\)|we\(1\)|potential applied|chronoamperometry:/i.test(s))||lines[0];let delim=['\t',';',','].sort((a,b)=>split(header,b).length-split(header,a).length)[0];return [{name:file.name,...parse(lines.map(s=>split(s,delim)),file.name)}];}
 let activeImportCancel=null,importCancelled=false;
 function abortImport(){importCancelled=true;$('importCancel').disabled=true;$('importStage').textContent='Cancelling import…';activeImportCancel?.();}
 async function importFile(file,onStage=()=>{}){
  if(!window.Worker)throw Error('Background workers are required for cancellable import.');
- return new Promise((resolve,reject)=>{let w;try{w=new Worker('import-worker.js?v=5.37');}catch(e){reject(e);return;}let settled=false,points=[];
+ return new Promise((resolve,reject)=>{let w;try{w=new Worker('import-worker.js?v=5.41');}catch(e){reject(e);return;}let settled=false,points=[];
  function finish(){if(settled)return false;settled=true;w.terminate();activeImportCancel=null;return true;}
  activeImportCancel=()=>{if(finish()){points=[];reject(new DOMException('Import cancelled','AbortError'));}};
  w.onmessage=e=>{if(settled)return;let m=e.data;if(m.stage){onStage(m.stage);return;}if(m.chunk){let a=new Float64Array(m.buffer);for(let i=0;i<m.count*4;i+=4)points.push({t:a[i],i:a[i+1],cell:a[i+2],v:NaN,cycle:1,clock:a[i+3]});return;}if(!finish())return;if(m.ok){for(let d of m.data)if(d.streamed){d.points=points;delete d.streamed;}resolve(m.data);}else{points=[];reject(Error(m.error));}};
@@ -140,7 +193,7 @@ $('files').onchange=async e=>{
  try{
   for(const [i,file] of files.entries()){if(importCancelled)break;
    $('importFileName').textContent=file.name;stage('Reading file '+(i+1)+' of '+files.length);await importPaint();if(importCancelled)break;
-   try{let imported=await importFile(file,stage);if(importCancelled)break;for(const d of imported){let sample={...d,id:++serial,show:true};data.push(sample);sampleFormat(sample);newTypes.push(d.type);points+=d.points?.length??d.channels?.reduce((a,c)=>a+c.points.length,0)??0;}successful++;$('importDetails').textContent=points.toLocaleString()+' data points imported · '+[...new Set(newTypes)].join(', ');}
+   try{let imported=await importFile(file,stage);if(importCancelled)break;for(const d of imported){if(d.importWarnings?.length)for(const warning of d.importWarnings)errors.push(file.name+' / '+warning);let sample={...d,id:++serial,show:true};data.push(sample);sampleFormat(sample);newTypes.push(d.type);points+=d.points?.length??d.channels?.reduce((a,c)=>a+c.points.length,0)??0;}successful++;$('importDetails').textContent=points.toLocaleString()+' data points imported · '+[...new Set(newTypes)].join(', ');}
    catch(err){if(err.name==='AbortError'||importCancelled)break;errors.push(file.name+': '+err.message);}
    completed++;progress();await importPaint();
   }

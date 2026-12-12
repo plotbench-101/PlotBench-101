@@ -16,7 +16,7 @@ function shortSeries(rows){
   for(let k=0;k<h.length;k++){
    let label=norm(h[k]),kind=/^(?:chronoamperometry:\s*)?ca i vs t$/i.test(label)?'CA':/^lsv i vs e$/i.test(label)?'LSV':/^cv i vs e$/i.test(label)?'CV':/^ca cell potential$/i.test(label)?'cell':/^ca measured we potential$/i.test(label)?'measured':null;
    if(!kind)continue;
-   let xs=(kind==='LSV'||kind==='CV'?voltageScale:timeScale)[unit(u[k])],ys=(['CA','LSV','CV'].includes(kind)?currentScale:voltageScale)[unit(u[k+1])];
+   let chargeUnit=unit(u[k+1]).replace(/\s+/g,'');const chargeScale={'c':1,'mc':1e-3,'uc':1e-6,'nc':1e-9,'∫ads':1,'∫mads':1e-3,'∫uads':1e-6,'∫nads':1e-9,'a·s':1,'ma·s':1e-3,'ua·s':1e-6,'as':1,'mas':1e-3,'uas':1e-6};if(kind==='CA'&&Object.hasOwn(chargeScale,chargeUnit))kind='charge';let xs=(kind==='LSV'||kind==='CV'?voltageScale:timeScale)[unit(u[k])],ys=kind==='charge'?chargeScale[chargeUnit]:(['CA','LSV','CV'].includes(kind)?currentScale:voltageScale)[unit(u[k+1])];
    if(!xs||!ys)throw Error('Unsupported or missing units for '+label);
    let points=[];for(let r of rows.slice(j+2)){let x=number(r[k])*xs,y=number(r[k+1])*ys;if(Number.isFinite(x)&&Number.isFinite(y))points.push([x,y]);}
    if(!points.length)throw Error('No numeric rows for '+label);
@@ -27,8 +27,8 @@ function shortSeries(rows){
  return series;
 }
 function shortMeasurement(s,rows){
- let points=s.points.map(([x,y])=>({t:s.kind==='CA'?x:NaN,i:y,v:s.kind==='CA'?NaN:x,cell:NaN,measured:NaN,cycle:1,clock:NaN}));
- return attachExperimental({type:s.kind,points},rows,s.header);
+ let points=s.points.map(([x,y])=>({t:['CA','charge'].includes(s.kind)?x:NaN,i:s.kind==='charge'?NaN:y,v:['CA','charge'].includes(s.kind)?NaN:x,cell:NaN,measured:NaN,cycle:1,clock:NaN,...(s.kind==='charge'?{p:y}:{})}));
+ return attachExperimental({type:s.kind==='charge'?'CA':s.kind,quantity:s.kind==='charge'?'charge':'current',points},rows,s.header);
 }
 function mergeShortVoltage(d,voltage){
  if(d.type!=='CA')return;
@@ -62,7 +62,7 @@ function parse(rows,name){
  let caHeader=rows.findIndex(r=>r.some(v=>/chronoamperometry:\s*ca i vs t/i.test(String(v))));if(caHeader>=0){let col=rows[caHeader].findIndex(v=>/ca i vs t/i.test(String(v))),vc=rows[caHeader].findIndex(v=>/ca cell potential/i.test(String(v))),u=rows.findIndex((r,j)=>j>caHeader&&String(r[col]).trim()==='s'&&/^[µμum]?a$/i.test(String(r[col+1]).trim()));if(u<0)throw Error('CA units row missing');let unit=String(rows[u][col+1]).toLowerCase(),scale=/[µμu]a/.test(unit)?1e-6:unit==='ma'?1e-3:1;let meta=rows.find(r=>/^date and time measurement:/i.test(String(r[0]))),start=meta?Date.parse(String(meta[1]).replace(' ','T'))/1000:NaN;let points=rows.slice(u+1).map(r=>({t:number(r[col]),i:number(r[col+1])*scale,cell:vc>=0&&number(r[vc])===number(r[col])?number(r[vc+1]):NaN,v:NaN,cycle:1,clock:start+number(r[col])})).filter(p=>Number.isFinite(p.t)&&Number.isFinite(p.i));if(!points.length)throw Error('No CA points');return attachExperimental({type:'CA',points},rows,caHeader);}
  
  let hi=rows.findIndex(r=>r.some(v=>/oxygen \(%o2\)|we\(1\)\.current|we\(1\)\.potential|potential applied|current\s*[\[(]|^current$|cell potential|^time\s*[\[(]/i.test(String(v)))&&!String(r[0]).startsWith('#'));
- if(hi<0){const ss=shortSeries(rows),m=ss.find(s=>['CA','LSV','CV'].includes(s.kind));if(m){let d=shortMeasurement(m,rows);mergeShortVoltage(d,ss.filter(s=>['cell','measured'].includes(s.kind)));return d;}throw Error('No recognized data header');}
+ if(hi<0){const ss=shortSeries(rows),m=ss.find(s=>['CA','LSV','CV','charge'].includes(s.kind));if(m){let d=shortMeasurement(m,rows);mergeShortVoltage(d,ss.filter(s=>['cell','measured'].includes(s.kind)));return d;}throw Error('No recognized data header');}
  let h=rows[hi].map(v=>String(v||'').trim().toLowerCase()), find=re=>h.findIndex(v=>re.test(v)), gas=find(/oxygen \(%o2\)/)>=0;
  const read=(r,i)=>number(r[i]), p=[];
  if(gas){

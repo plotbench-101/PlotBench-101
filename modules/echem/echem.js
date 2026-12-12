@@ -11,62 +11,93 @@ function attachExperimental(result,rows,stop){let m=experimentalMetadata(rows,st
 
 
 // Two-row potentiostat exports: explicit technique label, followed by physical units.
+
 function shortSeries(rows){
- const norm=v=>String(v??'').trim().replace(/\s+/g,' '), unit=v=>norm(v).toLowerCase().replace(/μ|µ/g,'u');
- const currentScale={a:1,ma:1e-3,ua:1e-6,na:1e-9}, timeScale={s:1,ms:1e-3,min:60,h:3600}, voltageScale={v:1,mv:1e-3};
- const series=[];
- for(let j=0;j<Math.min(rows.length-1,200);j++){
-  let h=rows[j],u=rows[j+1];
-  for(let k=0;k<h.length;k++){
-   let label=norm(h[k]),kind=/^(?:chronoamperometry:\s*)?ca i vs t$/i.test(label)?'CA':/^lsv i vs e$/i.test(label)?'LSV':/^cv i vs e$/i.test(label)?'CV':/^ca cell potential$/i.test(label)?'cell':/^ca measured we potential$/i.test(label)?'measured':null;
-   if(!kind)continue;
-   let chargeUnit=unit(u[k+1]).replace(/\s+/g,'');const chargeScale={'c':1,'mc':1e-3,'uc':1e-6,'nc':1e-9,'∫ads':1,'∫mads':1e-3,'∫uads':1e-6,'∫nads':1e-9,'a·s':1,'ma·s':1e-3,'ua·s':1e-6,'as':1,'mas':1e-3,'uas':1e-6};if(kind==='CA'&&Object.hasOwn(chargeScale,chargeUnit))kind='charge';let xs=(kind==='LSV'||kind==='CV'?voltageScale:timeScale)[unit(u[k])],ys=kind==='charge'?chargeScale[chargeUnit]:(['CA','LSV','CV'].includes(kind)?currentScale:voltageScale)[unit(u[k+1])];
-   if(!xs||!ys)throw Error('Unsupported or missing units for '+label);
-   let points=[];for(let r of rows.slice(j+2)){let x=number(r[k])*xs,y=number(r[k+1])*ys;if(Number.isFinite(x)&&Number.isFinite(y))points.push([x,y]);}
-   if(!points.length)throw Error('No numeric rows for '+label);
-   series.push({kind,points,header:j});
+ const norm=v=>String(v??'').replace(/\uFEFF/g,'').trim().replace(/\s+/g,' '),unit=v=>norm(v).toLowerCase().replace(/μ|µ/g,'u').replace(/\s+/g,'');
+ const current={a:1,ma:1e-3,ua:1e-6,na:1e-9,pa:1e-12},time={s:1,ms:1e-3,min:60,h:3600},voltage={v:1,mv:1e-3},charge={c:1,mc:1e-3,uc:1e-6,nc:1e-9,'∫ads':1,'∫mads':1e-3,'∫uads':1e-6,'∫nads':1e-9,'a·s':1,'ma·s':1e-3,'ua·s':1e-6,as:1,mas:1e-3,uas:1e-6};
+ let descriptors=[];
+ for(let j=0;j<rows.length;j++)for(let k=0;k<rows[j].length;k++){
+  let label=norm(rows[j][k]),short=label.replace(/^(?:cyclic voltammetry|linear sweep voltammetry|chronoamperometry|open circuit potentiometry|pulsed amperometric detection|mixed mode):\s*/i,''),m=short.match(/^(CV|LSV|CA|OCP|PAD|MIX)\s+(i vs [et]|e vs t|cell potential|measured we potential)(?:\s+scan\s+(\d+))?$/i);
+  if(!m)continue;
+  let technique=m[1].toUpperCase(),channel=m[2].toLowerCase(),cycle=m[3]?Number(m[3]):1;
+  let kind=channel.startsWith('i vs')?'current':channel==='cell potential'?'cell':channel==='measured we potential'?'measured':'potential';
+  descriptors.push({j,k,label,technique,kind,xKind:['CV','LSV'].includes(technique)?'potential':'time',cycle});
+ }
+ let out=[];
+ for(let d of descriptors){
+  let {j,k,label,technique,xKind,cycle}=d,kind=d.kind,stop=rows.length;
+  for(let q of descriptors){if(q.k===k&&q.j>j){stop=q.j;break;}}
+  let u=-1,xs,ys;
+  for(let z=j+1;z<Math.min(stop,j+60);z++){
+   let row=rows[z],xu=unit(row[k]),yu=unit(row[k+1]);xs=(xKind==='potential'?voltage:time)[xu];if(!xs)continue;
+   if(kind==='current'&&technique==='CA'&&Object.hasOwn(charge,yu)){kind='charge';ys=charge[yu];}
+   else ys=(kind==='current'?current:voltage)[yu];
+   if(ys){u=z;break;}
   }
-  if(series.length)break;
+  if(u<0)throw Error('Unsupported or missing units for '+label);
+  let points=[];for(let z=u+1;z<stop;z++){let row=rows[z],x=number(row[k])*xs,y=number(row[k+1])*ys;if(Number.isFinite(x)&&Number.isFinite(y))points.push([x,y]);}
+  if(points.length)out.push({kind,technique,xKind,cycle,points,header:j,unitRow:u});
  }
- return series;
+ if(descriptors.length&&!out.length)throw Error('Recognized measurement header but no numeric data');
+ return out;
 }
-function shortMeasurement(s,rows){
- let points=s.points.map(([x,y])=>({t:['CA','charge'].includes(s.kind)?x:NaN,i:s.kind==='charge'?NaN:y,v:['CA','charge'].includes(s.kind)?NaN:x,cell:NaN,measured:NaN,cycle:1,clock:NaN,...(s.kind==='charge'?{p:y}:{})}));
- return attachExperimental({type:s.kind==='charge'?'CA':s.kind,quantity:s.kind==='charge'?'charge':'current',points},rows,s.header);
+function shortMetadata(rows){
+ let date=rows.find(r=>/^date and time measurement\s*:/i.test(String(r[0]))),session=rows.find(r=>/^session file path\s*:/i.test(String(r[0])));
+ return {start:date?Date.parse(String(date[1]).replace(' ','T'))/1000:NaN,sessionName:String(session?.[1]||'').split(/[\\/]/).pop().replace(/\.pssession$/i,'')};
 }
-function mergeShortVoltage(d,voltage){
- if(d.type!=='CA')return;
- for(let s of voltage){
-  let byTime=new Map(s.points);for(let q of d.points){if(byTime.has(q.t))q[s.kind]=byTime.get(q.t);}
-  let summary=channelSummary(d.points,s.kind,'V');if(summary)d.experimentalImported[s.kind==='measured'?'working':'cell']=summary;
+function shortMeasurement(ss,rows){
+ let s=ss[0],meta=shortMetadata(rows),type=['PAD','MIX'].includes(s.technique)?'CA':s.technique;
+ let points=[];for(let z of ss.sort((a,b)=>a.cycle-b.cycle))for(let [x,y] of z.points){
+  let t=z.xKind==='time'?x:NaN,v=z.xKind==='potential'?x:z.kind==='potential'?y:NaN;
+  points.push({t,i:z.kind==='current'?y:NaN,v,cell:z.kind==='cell'?y:NaN,measured:z.kind==='measured'?y:NaN,cycle:z.cycle,clock:Number.isFinite(t)?meta.start+t:NaN,...(z.kind==='charge'?{p:y}:{})});
  }
+ return attachExperimental({type,quantity:s.kind,sourceTechnique:s.technique,sessionName:meta.sessionName,points},rows,s.unitRow);
+}
+function shortDatasets(rows){
+ let ss=shortSeries(rows),groups=new Map();
+ for(let s of ss){let key=s.technique+'|'+s.kind;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(s);}
+ let output=[];for(let series of groups.values()){
+  let seen=new Set();for(let s of series){if(seen.has(s.cycle))throw Error('Repeated scan/channel identifier; split independent measurements before import');seen.add(s.cycle);}
+  output.push(shortMeasurement(series,rows));
+ }
+ return mergeVoltageDatasets(output);
+}
+function mergeVoltageDatasets(output){
+ let currents=output.filter(d=>d.type==='CA'&&d.quantity==='current');
+ if(currents.length!==1)return output;
+ let c=currents[0],map=new Map(c.points.map(q=>[q.t,q]));
+ return output.filter(d=>{
+  if(d.type!=='CA'||!['cell','measured','potential'].includes(d.quantity)||d.sourceTechnique!==c.sourceTechnique)return true;
+  let key=d.quantity==='potential'?'measured':d.quantity,src=d.quantity==='potential'?'v':key;
+  if(!d.points.every(q=>map.has(q.t)))return true;
+  if(d.points.some(q=>Number.isFinite(map.get(q.t)[key])&&map.get(q.t)[key]!==q[src]))return true;
+  for(let q of d.points)map.get(q.t)[key]=q[src];let summary=channelSummary(c.points,key,'V');if(summary)c.experimentalImported[key==='measured'?'working':'cell']=summary;return false;
+ });
 }
 function parseWorkbook(w,fileName,onSheet=()=>{}){
- let output=[],warnings=[],voltage=[],shortCA=[];
+ let output=[],warnings=[];
  for(let [i,n] of w.SheetNames.entries()){
-  onSheet(i,w.SheetNames.length);
-  let rows=XLSX.utils.sheet_to_json(w.Sheets[n],{header:1,defval:''});
-  if(!rows.some(r=>r.some(v=>String(v??'').trim())))continue;
-  try{
-   // Keep the legacy prefixed format on its existing parser.
-   let ss=rows.some(r=>r.some(v=>/chronoamperometry:\s*ca i vs t/i.test(String(v))))?[]:shortSeries(rows);
-   if(ss.length){
-    for(let s of ss){if(['cell','measured'].includes(s.kind)){voltage.push({...s,sheet:n});continue;}let d={name:fileName+' / '+n,...shortMeasurement(s,rows)};output.push(d);if(s.kind==='CA')shortCA.push(d);}
-   }else output.push({name:fileName+' / '+n,...parse(rows,fileName)});
-  }catch(e){warnings.push(n+': '+e.message);}
+  onSheet(i,w.SheetNames.length);let rows=XLSX.utils.sheet_to_json(w.Sheets[n],{header:1,defval:''});if(!rows.some(r=>r.some(v=>String(v??'').trim())))continue;
+  try{let ds=shortDatasets(rows);if(!ds.length)ds=[parse(rows,fileName)];for(let d of ds)output.push({name:fileName+' / '+n+(ds.length>1?' · '+d.quantity:''),...d});}catch(e){warnings.push(n+': '+e.message);}
  }
- if(shortCA.length===1){mergeShortVoltage(shortCA[0],voltage);}
- else if(voltage.length)warnings.push('Voltage sheets not merged: expected exactly one matching CA current measurement.');
- if(!output.length)throw Error(warnings.join('; ')||'No recognized data header');
- if(warnings.length)output[0].importWarnings=warnings;
- return output;
+ output=mergeVoltageDatasets(output);if(!output.length)throw Error(warnings.join('; ')||'No recognized data header');if(warnings.length)output[0].importWarnings=warnings;return output;
+}
+function parseTextRows(text,name){
+ let lines=text.split(/\r?\n/).filter(s=>s.trim());
+ let candidates=['\t',';',','].map(delim=>{let rows=lines.slice(0,200).map(s=>split(s,delim));let score=rows.reduce((n,r)=>n+(r.length>=2&&/^(?:s|ms|min|h|v|mv)$/i.test(String(r[0]).trim())?20:0)+(r.length>=2&&Number.isFinite(number(r[0]))&&Number.isFinite(number(r[1]))?1:0)+(r.length>=2&&/we\(1\)|current|potential|oxygen/i.test(r.join(' '))?2:0),0);return {delim,score};}).sort((a,b)=>b.score-a.score);
+ let rows=lines.map(s=>split(s,candidates[0].delim)),ds=shortDatasets(rows);if(!ds.length){
+ if(rows.some(r=>r.some(v=>/impedance spectroscopy|freq\s*\/\s*hz/i.test(String(v)))))throw Error('EIS detected: requires impedance analysis, not a current/potential trace.');
+ ds=[parse(rows,name)];
+ }
+ return ds.map(d=>({name:name+(ds.length>1?' · '+d.quantity:''),...d}));
 }
 
 function parse(rows,name){
+ let recognized=shortDatasets(rows);if(recognized.length)return recognized[0];
  let caHeader=rows.findIndex(r=>r.some(v=>/chronoamperometry:\s*ca i vs t/i.test(String(v))));if(caHeader>=0){let col=rows[caHeader].findIndex(v=>/ca i vs t/i.test(String(v))),vc=rows[caHeader].findIndex(v=>/ca cell potential/i.test(String(v))),u=rows.findIndex((r,j)=>j>caHeader&&String(r[col]).trim()==='s'&&/^[µμum]?a$/i.test(String(r[col+1]).trim()));if(u<0)throw Error('CA units row missing');let unit=String(rows[u][col+1]).toLowerCase(),scale=/[µμu]a/.test(unit)?1e-6:unit==='ma'?1e-3:1;let meta=rows.find(r=>/^date and time measurement:/i.test(String(r[0]))),start=meta?Date.parse(String(meta[1]).replace(' ','T'))/1000:NaN;let points=rows.slice(u+1).map(r=>({t:number(r[col]),i:number(r[col+1])*scale,cell:vc>=0&&number(r[vc])===number(r[col])?number(r[vc+1]):NaN,v:NaN,cycle:1,clock:start+number(r[col])})).filter(p=>Number.isFinite(p.t)&&Number.isFinite(p.i));if(!points.length)throw Error('No CA points');return attachExperimental({type:'CA',points},rows,caHeader);}
  
  let hi=rows.findIndex(r=>r.some(v=>/oxygen \(%o2\)|we\(1\)\.current|we\(1\)\.potential|potential applied|current\s*[\[(]|^current$|cell potential|^time\s*[\[(]/i.test(String(v)))&&!String(r[0]).startsWith('#'));
- if(hi<0){const ss=shortSeries(rows),m=ss.find(s=>['CA','LSV','CV','charge'].includes(s.kind));if(m){let d=shortMeasurement(m,rows);mergeShortVoltage(d,ss.filter(s=>['cell','measured'].includes(s.kind)));return d;}throw Error('No recognized data header');}
+ if(hi<0)throw Error('No recognized data header');
  let h=rows[hi].map(v=>String(v||'').trim().toLowerCase()), find=re=>h.findIndex(v=>re.test(v)), gas=find(/oxygen \(%o2\)/)>=0;
  const read=(r,i)=>number(r[i]), p=[];
  if(gas){
@@ -82,12 +113,13 @@ function parse(rows,name){
  let zero=points[0].t;points.forEach(v=>v.t-=zero);return attachExperimental({type,points},rows,hi);
 }
 async function load(file){let ab=await file.arrayBuffer();if(/\.(xlsx|xls)$/i.test(file.name)){if(!window.XLSX)throw Error('Excel reader unavailable');let w=XLSX.read(ab,{type:'array'});return parseWorkbook(w,file.name);}
- let b=new Uint8Array(ab), enc=b[0]===255&&b[1]===254?'utf-16le':b[0]===254&&b[1]===255?'utf-16be':b[1]===0?'utf-16le':'utf-8';let lines=new TextDecoder(enc).decode(ab).split(/\r?\n/).filter(s=>s.trim());let header=lines.find(s=>!s.startsWith('#')&&/oxygen \(%o2\)|we\(1\)|potential applied|chronoamperometry:/i.test(s))||lines[0];let delim=['\t',';',','].sort((a,b)=>split(header,b).length-split(header,a).length)[0];return [{name:file.name,...parse(lines.map(s=>split(s,delim)),file.name)}];}
+ let b=new Uint8Array(ab),enc=b[0]===255&&b[1]===254?'utf-16le':b[0]===254&&b[1]===255?'utf-16be':b[1]===0?'utf-16le':'utf-8';return parseTextRows(new TextDecoder(enc).decode(ab),file.name);}
+
 let activeImportCancel=null,importCancelled=false;
 function abortImport(){importCancelled=true;$('importCancel').disabled=true;$('importStage').textContent='Cancelling import…';activeImportCancel?.();}
 async function importFile(file,onStage=()=>{}){
  if(!window.Worker)throw Error('Background workers are required for cancellable import.');
- return new Promise((resolve,reject)=>{let w;try{w=new Worker('import-worker.js?v=5.44');}catch(e){reject(e);return;}let settled=false,points=[];
+ return new Promise((resolve,reject)=>{let w;try{w=new Worker('import-worker.js?v=5.45');}catch(e){reject(e);return;}let settled=false,points=[];
  function finish(){if(settled)return false;settled=true;w.terminate();activeImportCancel=null;return true;}
  activeImportCancel=()=>{if(finish()){points=[];reject(new DOMException('Import cancelled','AbortError'));}};
  w.onmessage=e=>{if(settled)return;let m=e.data;if(m.stage){onStage(m.stage);return;}if(m.chunk){let a=new Float64Array(m.buffer);for(let i=0;i<m.count*4;i+=4)points.push({t:a[i],i:a[i+1],cell:a[i+2],v:NaN,cycle:1,clock:a[i+3]});return;}if(!finish())return;if(m.ok){for(let d of m.data)if(d.streamed){d.points=points;delete d.streamed;}resolve(m.data);}else{points=[];reject(Error(m.error));}};
@@ -166,7 +198,7 @@ function updateSampleCount(){const p=samplePeers();$('ecSampleCount').textConten
 function filterSampleRows(){let q=$('ecSampleSearch').value.toLowerCase();for(let row of $('samples').children){let d=data.find(x=>String(x.id)===row.dataset.sampleId);row.hidden=!!d&&!d.name.toLowerCase().includes(q);}}
 function selectSampleRow(d,event){const peers=samplePeers();if(event?.shiftKey&&sampleAnchor!==null){let l=peers.findIndex(x=>x.id===sampleAnchor),r=peers.indexOf(d);if(l>=0){if(!event.ctrlKey&&!event.metaKey)sampleSelection.clear();for(let x of peers.slice(Math.min(l,r),Math.max(l,r)+1))sampleSelection.add(x.id);}}else if(event?.ctrlKey||event?.metaKey){if(sampleSelection.has(d.id))sampleSelection.delete(d.id);else sampleSelection.add(d.id);sampleAnchor=d.id;}else{sampleSelection=new Set([d.id]);sampleAnchor=d.id;}for(let row of $('samples').children)row.classList.toggle('ecSelected',sampleSelection.has(Number(row.dataset.sampleId)));let i=traces.findIndex(t=>t.pbSampleId===d.id);if(i>=0)selectLegendCurve(i);}
 function visibilityAction(action){let p=samplePeers(),selected=p.filter(d=>sampleSelection.has(d.id));if(action==='selected'&&!selected.length){status('Select a sample name first.');return;}for(let d of p)d.show=action==='all'?true:action==='none'?false:action==='invert'?!d.show:sampleSelection.has(d.id);refresh();}
-function samples(){updateGroupingPanel();let el=$('samples');el.replaceChildren();for(let d of samplePeers()){let row=document.createElement('div');row.className='sample sampleFormatRow ecCompactRow';row.dataset.sampleId=d.id;row.classList.toggle('ecSelected',sampleSelection.has(d.id));let format=sampleFormat(d),effective=effectiveFormat(d),assigned=groupAssignment(d);let handle=document.createElement('button');handle.type='button';handle.className='sampleGrip';handle.textContent='⠿';handle.title='Drag to reorder · Alt + Up/Down to move';handle.draggable=true;handle.setAttribute('aria-label','Reorder '+d.name);handle.ondragstart=e=>{draggingSample=d;e.dataTransfer.setData('text/plain',String(d.id));e.dataTransfer.effectAllowed='move';};handle.ondragend=()=>{draggingSample=null;};handle.onkeydown=e=>{if(!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();let peers=data.filter(x=>x.type===mode||mode==='Gas / FE'&&['CA','Gas'].includes(x.type)),i=peers.indexOf(d),target=peers[i+(e.key==='ArrowUp'?-1:1)];if(target)moveSample(d,target);};row.ondragover=e=>{if(draggingSample&&draggingSample!==d){e.preventDefault();e.dataTransfer.dropEffect='move';row.classList.add('sampleDrop');}};row.ondragleave=()=>row.classList.remove('sampleDrop');row.ondrop=e=>{e.preventDefault();row.classList.remove('sampleDrop');if(draggingSample)moveSample(draggingSample,d);draggingSample=null;};let c=document.createElement('input');c.type='checkbox';c.checked=d.show;c.onchange=()=>{d.show=c.checked;updateSampleCount();draw();};let n=document.createElement('button');n.type='button';n.className='ecSampleName';n.textContent=d.name+(d.quantity==='charge'?' [Q]':'');n.title=d.name;n.onclick=ev=>selectSampleRow(d,ev);n.ondblclick=ev=>{ev.preventDefault();let name=prompt('Rename sample',d.name);if(name?.trim()){d.name=name.trim();refresh();}};let b=document.createElement('button');b.textContent='×';b.onclick=()=>{data=data.filter(x=>x!==d);refresh();};let color=document.createElement('input');color.type='color';color.className='sampleColor';color.value=effective.color; color.title=assigned&&grouping.linked?'Linked sample group colour':'Individual sample colour (used when cycle gradient is off)';color.setAttribute('aria-label','Colour for '+d.name);color.onchange=()=>{if(assigned&&grouping.linked){grouping.colors[EChemGrouping.groupKey(d,assigned)]=color.value;refresh();}else{format.color=color.value;draw();}};let solo=document.createElement('button');solo.type='button';solo.textContent='◎';solo.title='Show only this sample';solo.onclick=()=>{sampleSelection=new Set([d.id]);visibilityAction('selected');};let more=document.createElement('button');more.type='button';more.textContent='⋯';more.title='Sample formatting and options';let details=document.createElement('div');details.className='ecSampleDetails';details.hidden=true;more.onclick=()=>{details.hidden=!details.hidden;more.setAttribute('aria-expanded',String(!details.hidden));};n.oncontextmenu=ev=>{ev.preventDefault();more.click();};row.append(handle,c,color,n,solo,more,details);details.append(b);b.title='Remove dataset';el.append(row);
+function samples(){updateGroupingPanel();let el=$('samples');el.replaceChildren();for(let d of samplePeers()){let row=document.createElement('div');row.className='sample sampleFormatRow ecCompactRow';row.dataset.sampleId=d.id;row.classList.toggle('ecSelected',sampleSelection.has(d.id));let format=sampleFormat(d),effective=effectiveFormat(d),assigned=groupAssignment(d);let handle=document.createElement('button');handle.type='button';handle.className='sampleGrip';handle.textContent='⠿';handle.title='Drag to reorder · Alt + Up/Down to move';handle.draggable=true;handle.setAttribute('aria-label','Reorder '+d.name);handle.ondragstart=e=>{draggingSample=d;e.dataTransfer.setData('text/plain',String(d.id));e.dataTransfer.effectAllowed='move';};handle.ondragend=()=>{draggingSample=null;};handle.onkeydown=e=>{if(!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();let peers=data.filter(x=>x.type===mode||mode==='Gas / FE'&&['CA','Gas'].includes(x.type)),i=peers.indexOf(d),target=peers[i+(e.key==='ArrowUp'?-1:1)];if(target)moveSample(d,target);};row.ondragover=e=>{if(draggingSample&&draggingSample!==d){e.preventDefault();e.dataTransfer.dropEffect='move';row.classList.add('sampleDrop');}};row.ondragleave=()=>row.classList.remove('sampleDrop');row.ondrop=e=>{e.preventDefault();row.classList.remove('sampleDrop');if(draggingSample)moveSample(draggingSample,d);draggingSample=null;};let c=document.createElement('input');c.type='checkbox';c.checked=d.show;c.onchange=()=>{d.show=c.checked;updateSampleCount();draw();};let n=document.createElement('button');n.type='button';n.className='ecSampleName';n.textContent=d.name+(d.quantity==='charge'?' [Q]':'');n.title=d.name+(d.sessionName?'\nSession: '+d.sessionName:'')+(d.sourceTechnique?'\nTechnique: '+d.sourceTechnique:'');n.onclick=ev=>selectSampleRow(d,ev);n.ondblclick=ev=>{ev.preventDefault();let name=prompt('Rename sample',d.name);if(name?.trim()){d.name=name.trim();refresh();}};let b=document.createElement('button');b.textContent='×';b.onclick=()=>{data=data.filter(x=>x!==d);refresh();};let color=document.createElement('input');color.type='color';color.className='sampleColor';color.value=effective.color; color.title=assigned&&grouping.linked?'Linked sample group colour':'Individual sample colour (used when cycle gradient is off)';color.setAttribute('aria-label','Colour for '+d.name);color.onchange=()=>{if(assigned&&grouping.linked){grouping.colors[EChemGrouping.groupKey(d,assigned)]=color.value;refresh();}else{format.color=color.value;draw();}};let solo=document.createElement('button');solo.type='button';solo.textContent='◎';solo.title='Show only this sample';solo.onclick=()=>{sampleSelection=new Set([d.id]);visibilityAction('selected');};let more=document.createElement('button');more.type='button';more.textContent='⋯';more.title='Sample formatting and options';let details=document.createElement('div');details.className='ecSampleDetails';details.hidden=true;more.onclick=()=>{details.hidden=!details.hidden;more.setAttribute('aria-expanded',String(!details.hidden));};n.oncontextmenu=ev=>{ev.preventDefault();more.click();};row.append(handle,c,color,n,solo,more,details);details.append(b);b.title='Remove dataset';el.append(row);
 let fmtBox=document.createElement('details');fmtBox.className='sampleFormatting';let summary=document.createElement('summary');summary.textContent=(assigned?assigned.condition+' · ':'')+'Line: '+(dashChoices.find(x=>x[0]===effective.dash)?.[1]||'Solid');fmtBox.append(summary);let select=document.createElement('select');select.setAttribute('aria-label','Line style for '+d.name);for(let [key,label] of dashChoices){let o=document.createElement('option');o.value=key;o.textContent=label;select.append(o);}select.value=effective.dash;select.onchange=()=>{if(assigned)d.groupDashOverride=select.value;else format.dash=select.value;summary.textContent='Line: '+select.selectedOptions[0].textContent;draw();};let label=document.createElement('label');label.textContent='Line style (all cycles)';label.append(select);fmtBox.append(label);let width=document.createElement('input');width.type='number';width.min='.5';width.max='8';width.step='.25';width.placeholder='Global';width.value=format.width??'';width.onchange=()=>{format.width=width.value===''?null:Math.max(.5,Math.min(8,+width.value||1.5));draw();};let wl=document.createElement('label');wl.textContent='Line width (optional)';wl.append(width);fmtBox.append(wl);details.append(fmtBox);
 if(d.type==='CA'&&mode==='CA')addTimeShift(details,d);
 
@@ -189,11 +221,11 @@ if(d.type==='CA'&&mode==='CA')addTimeShift(details,d);
  const hint=document.createElement('div');hint.className='hint';hint.textContent='Click to toggle · Double-click for one · Shift-click for a range';wrap.append(hint);refreshButtons();details.append(wrap);
  }
 
- }filterSampleRows();updateSampleCount();options($('caPick'),data.filter(d=>d.type==='CA'&&d.quantity!=='charge'));options($('gasPick'),data.filter(d=>d.type==='Gas'));}
+ }filterSampleRows();updateSampleCount();options($('caPick'),data.filter(d=>d.type==='CA'&&(!d.quantity||d.quantity==='current')));options($('gasPick'),data.filter(d=>d.type==='Gas'));}
 function cycleSet(d){let all=[...new Set(d.points.map(p=>p.cycle).filter(Number.isFinite))];let s=(d.cycles??val('cycles')).trim();if(!s)return all;let ranges=s.split(',').map(x=>x.trim());return all.filter(n=>ranges.some(x=>{let m=x.match(/^(\d+)\s*-\s*(\d+)$/);return m?n>=+m[1]&&n<=+m[2]:x!==''&&n===Number(x);}));}
 function refresh(){for(let b of $('tabs').children)b.classList.toggle('active',b.textContent===mode);$('gasControls').hidden=mode!=='Gas / FE';for(const el of document.querySelectorAll('[data-modes]'))el.hidden=!el.dataset.modes.split('|').includes(mode);samples();syncPotentialSamples();return draw();}
 function bounds(p){let a=num('lo',-Infinity),b=num('hi',Infinity);return a===-Infinity&&b===Infinity?p:p.filter(v=>v.t>=a&&v.t<=b);}
-function integrate(p,key='i',pol=0){let q=0;for(let j=1;j<p.length;j++){let a=p[j-1],b=p[j],dt=b.t-a.t;if(dt>0&&Number.isFinite(a[key])&&Number.isFinite(b[key])){let x=a[key],y=b[key];if(pol){x*=pol;y*=pol;if(x*y<0){let pos=Math.max(x,y);q+=dt*pos*pos/(2*Math.abs(y-x));continue;}x=Math.max(0,x);y=Math.max(0,y);}q+=dt*(x+y)/2;}}return q;}
+function integrate(p,key='i',pol=0){let q=0,count=0;for(let j=1;j<p.length;j++){let a=p[j-1],b=p[j],dt=b.t-a.t;if(dt>0&&Number.isFinite(a[key])&&Number.isFinite(b[key])){count++;let x=a[key],y=b[key];if(pol){x*=pol;y*=pol;if(x*y<0){let pos=Math.max(x,y);q+=dt*pos*pos/(2*Math.abs(y-x));continue;}x=Math.max(0,x);y=Math.max(0,y);}q+=dt*(x+y)/2;}}return count?q:NaN;}
 function interp(p,t,k){if(!p.length||t<p[0].t||t>p.at(-1).t)return NaN;let l=0,r=p.length-1;while(r-l>1){let m=(l+r)>>1;if(p[m].t<=t)l=m;else r=m;}let a=p[l],b=p[r];return a.t===b.t?a[k]:a[k]+(b[k]-a[k])*(t-a.t)/(b.t-a.t);}
 function clip(p,a,b,keys){if(!(b>a))return [];let out=p.filter(x=>x.t>a&&x.t<b);return [{t:a,...Object.fromEntries(keys.map(k=>[k,interp(p,a,k)]))},...out,{t:b,...Object.fromEntries(keys.map(k=>[k,interp(p,b,k)]))}];}
 const fmt=x=>Number.isFinite(x)?Number(x.toPrecision(6)).toString():'—';
@@ -219,8 +251,8 @@ function gasDraw(){let ca=data.find(d=>String(d.id)===val('caPick')),gas=data.fi
  if($('sealed').checked&&vol>0&&val('placement')!=='Unspecified'){let inv=t=>interp(gp,t,'o')/100*interp(gp,t,'p')*100*vol*1e-6/(8.314462618*(interp(gp,t,'temp')+273.15))*1e6;n=inv(b)-inv(a);}
  let fe=q>0?n/theory*100:NaN;table(['Interval (s)','Charge (C)','Theoretical O₂ (µmol)','Net headspace O₂ (µmol)','Apparent FE (%)'],[[fmt(a)+' – '+fmt(b),fmt(q),fmt(theory),fmt(n),fmt(fe)]]);status(!Number.isFinite(n)?'For oxygen amount and FE, set compartment, volume and confirm sealed-headspace assumptions.': 'Apparent headspace FE only; verify run identity, clock offset, sensor calibration and gas losses. '+(fe>100||fe<0?'Warning: FE outside 0–100%.':''));return rendered;}
 function cumulativeFromCurrent(p){let q=0;return p.map((v,i)=>{if(i){let a=p[i-1];if(v.t>a.t&&Number.isFinite(a.i)&&Number.isFinite(v.i))q+=(v.t-a.t)*(a.i+v.i)/2;}return {...v,p:q};});}
-function draw(){updateFeedback();traces=[];$('results').replaceChildren();if(mode==='Gas / FE')return gasDraw();let div=num('timeUnit',1),unit=num('unit',1000),area=num('area'),den=$('density').checked&&area>0?area:1,target=['CV','LSV','OCP'].includes(mode)?val('potentialTarget'):'Original', potential=target==='Original'?originalAxisLabel():'Potential (V vs '+target+')',current='Current'+(den!==1||$('density').checked&&area>0?' density':'')+' ('+$('unit').selectedOptions[0].textContent+($('density').checked&&area>0?'/cm²':'')+')', isV=['CV','LSV'].includes(mode),cell=mode==='CA'&&val('caSignal')==='cell',charge=mode==='CA'&&val('caSignal')==='charge',qScale=num('ecChargeUnit',1), x=isV?potential:(mode==='CA'&&data.some(d=>d.type==='CA'&&d.show&&caShift(d)!==0)?'Aligned time (':'Time (')+$('timeUnit').selectedOptions[0].textContent+')',y=mode==='OCP'?potential:charge?'Cumulative charge ('+$('ecChargeUnit').selectedOptions[0].textContent+')':cell?'Cell potential (V)':current, rows=[], active=data.filter(d=>d.type===mode&&d.show&&(mode!=='CA'||charge||d.quantity!=='charge')), panels=val('layout')==='panels';
- active.forEach((d,j)=>{let off=potentialShift(d,target);if(!Number.isFinite(off))return;let p=bounds(charge&&d.quantity!=='charge'?cumulativeFromCurrent(d.points):d.points),cycles=mode==='CV'?cycleSet(d):[null],groups=new Map();if(mode==='CV')for(let v of p){if(!groups.has(v.cycle))groups.set(v.cycle,[]);groups.get(v.cycle).push(v);}for(let [k,cy] of cycles.entries()){let pp=cy===null?p:groups.get(cy)||[];if(!pp.length)continue;let f=effectiveFormat(d),allCycles=mode==='CV'?[...new Set(d.points.map(v=>v.cycle).filter(Number.isFinite))].sort((a,b)=>a-b):[],color=!groupAssignment(d)&&mode==='CV'&&$('gradient').checked&&allCycles.length>1?'hsl('+Math.round(230-180*allCycles.indexOf(cy)/Math.max(1,allCycles.length-1))+',65%,45%)':f.color;let name=groupCaption(d)+(charge?(d.quantity==='charge'?' · imported Q':' · calculated Q'):'')+(cy===null?'':' · cycle '+cy);let curve=trace(name,pp.map(v=>isV?v.v+off:(v.t+(mode==='CA'?caShift(d):0))/div),pp.map(v=>mode==='OCP'?v.v+off:charge?v.p*qScale:cell?v.cell:v.i*unit/den),color,panels?j+1:1);curve.pbPoints=pp;curve.pbSampleId=d.id;applySampleStyle(curve,d);traces.push(curve);if(target!=='Original'&&$('showOriginal').checked&&Math.abs(off)>1e-12){let raw=trace(name+' · original (reference scale)',pp.map(v=>isV?v.v:v.t/div),pp.map(v=>mode==='OCP'?v.v:v.i*unit/den),color,panels?j+1:1);applySampleStyle(raw,d);raw.opacity=.4;traces.push(raw);}let dt=pp.at(-1).t-pp[0].t,q=integrate(pp),rate=NaN;if(isV){let ds=[];for(let l=1;l<pp.length;l++){let delta=pp[l].t-pp[l-1].t;if(delta>0)ds.push(Math.abs(pp[l].v-pp[l-1].v)/delta*1000);}ds.sort((a,b)=>a-b);rate=ds[Math.floor(ds.length/2)];}rows.push([d.name+(cy===null?'':' / '+cy),pp.length,fmt(dt),fmt(rate),fmt(mode==='OCP'?pp.at(-1).v+off:pp.at(-1).i*1000),fmt(mode==='OCP'?NaN:q),fmt(mode==='OCP'||dt<=0?NaN:q/dt*1000),fmt(mode==='CA'&&pp[0].i!==0?pp.at(-1).i/pp[0].i*100:NaN)]);}});
+function draw(){updateFeedback();traces=[];$('results').replaceChildren();if(mode==='Gas / FE')return gasDraw();let div=num('timeUnit',1),unit=num('unit',1000),area=num('area'),den=$('density').checked&&area>0?area:1,target=['CV','LSV','OCP'].includes(mode)?val('potentialTarget'):'Original', potential=target==='Original'?originalAxisLabel():'Potential (V vs '+target+')',current='Current'+(den!==1||$('density').checked&&area>0?' density':'')+' ('+$('unit').selectedOptions[0].textContent+($('density').checked&&area>0?'/cm²':'')+')', isV=['CV','LSV'].includes(mode),cell=['CA','CV'].includes(mode)&&val(mode==='CV'?'cvSignal':'caSignal')==='cell',working=['CA','CV'].includes(mode)&&val(mode==='CV'?'cvSignal':'caSignal')==='measured',charge=mode==='CA'&&val('caSignal')==='charge',qScale=num('ecChargeUnit',1), x=isV?potential:(mode==='CA'&&data.some(d=>d.type==='CA'&&d.show&&caShift(d)!==0)?'Aligned time (':'Time (')+$('timeUnit').selectedOptions[0].textContent+')',y=mode==='OCP'?potential:charge?'Cumulative charge ('+$('ecChargeUnit').selectedOptions[0].textContent+')':cell?'Cell potential (V)':working?'Working electrode potential (V)':current, rows=[], active=data.filter(d=>{if(d.type!==mode||!d.show)return false;if(!['CA','CV'].includes(mode))return true;if(charge)return !d.quantity||['current','charge'].includes(d.quantity);if(cell)return d.points.some(q=>Number.isFinite(q.cell));if(working)return d.points.some(q=>Number.isFinite(q.measured)||(d.quantity==='potential'&&Number.isFinite(q.v)));return !d.quantity||d.quantity==='current';}), panels=val('layout')==='panels';
+ active.forEach((d,j)=>{let off=potentialShift(d,target);if(!Number.isFinite(off))return;let p=bounds(charge&&d.quantity!=='charge'?cumulativeFromCurrent(d.points):d.points),cycles=mode==='CV'?cycleSet(d):[null],groups=new Map();if(mode==='CV')for(let v of p){if(!groups.has(v.cycle))groups.set(v.cycle,[]);groups.get(v.cycle).push(v);}for(let [k,cy] of cycles.entries()){let pp=cy===null?p:groups.get(cy)||[];if(!pp.length)continue;let f=effectiveFormat(d),allCycles=mode==='CV'?[...new Set(d.points.map(v=>v.cycle).filter(Number.isFinite))].sort((a,b)=>a-b):[],color=!groupAssignment(d)&&mode==='CV'&&$('gradient').checked&&allCycles.length>1?'hsl('+Math.round(230-180*allCycles.indexOf(cy)/Math.max(1,allCycles.length-1))+',65%,45%)':f.color;let name=groupCaption(d)+(charge?(d.quantity==='charge'?' · imported Q':' · calculated Q'):'')+(cy===null?'':' · cycle '+cy);let curve=trace(name,pp.map(v=>isV?v.v+off:(v.t+(mode==='CA'?caShift(d):0))/div),pp.map(v=>mode==='OCP'?v.v+off:charge?v.p*qScale:cell?v.cell:working?(Number.isFinite(v.measured)?v.measured:d.quantity==='potential'?v.v:NaN):v.i*unit/den),color,panels?j+1:1);curve.pbPoints=pp;curve.pbSampleId=d.id;applySampleStyle(curve,d);traces.push(curve);if(target!=='Original'&&$('showOriginal').checked&&Math.abs(off)>1e-12){let raw=trace(name+' · original (reference scale)',pp.map(v=>isV?v.v:v.t/div),pp.map(v=>mode==='OCP'?v.v:v.i*unit/den),color,panels?j+1:1);applySampleStyle(raw,d);raw.opacity=.4;traces.push(raw);}let dt=pp.at(-1).t-pp[0].t,q=integrate(pp),rate=NaN;if(isV){let ds=[];for(let l=1;l<pp.length;l++){let delta=pp[l].t-pp[l-1].t;if(delta>0)ds.push(Math.abs(pp[l].v-pp[l-1].v)/delta*1000);}ds.sort((a,b)=>a-b);rate=ds[Math.floor(ds.length/2)];}rows.push([d.name+(cy===null?'':' / '+cy),pp.length,fmt(dt),fmt(rate),fmt(mode==='OCP'?pp.at(-1).v+off:pp.at(-1).i*1000),fmt(mode==='OCP'?NaN:q),fmt(mode==='OCP'||dt<=0?NaN:q/dt*1000),fmt(mode==='CA'&&pp[0].i!==0?pp.at(-1).i/pp[0].i*100:NaN)]);}});
  let rendered=render(x,y,panels?active.length:0);if(charge){table(['Sample','Charge source','Points','Initial Q (C)','Final Q (C)','Change Q (C)'],active.map(d=>{let p=bounds(d.quantity==='charge'?d.points:cumulativeFromCurrent(d.points));return[d.name,d.quantity==='charge'?'Imported':'Calculated from current',p.length,fmt(p[0]?.p),fmt(p.at(-1)?.p),fmt(p.at(-1)?.p-p[0]?.p)];}));status('Imported charge is displayed directly; current traces are integrated from acquisition start.');return rendered;}if(mode==='OCP'){table(['Sample','Points','Duration (s)','Initial potential (V)','Final potential (V)','Change (mV)','Mean drift (mV/min)'],active.map(d=>{let off=potentialShift(d,target),p=bounds(d.points);if(!Number.isFinite(off)||!p.length)return[d.name,0,'—','—','—','—','—'];let a=p[0],b=p.at(-1),dt=b.t-a.t;return[d.name,p.length,fmt(dt),fmt(a.v+off),fmt(b.v+off),fmt((b.v-a.v)*1000),fmt(dt>0?(b.v-a.v)*60000/dt:NaN)];}));status(potentialStatus(active,target));return rendered;}table(['Sample / cycle','Points','Duration (s)','Scan rate (mV/s)',mode==='OCP'?'Final potential (V)':'Final current (mA)','Net charge (C)','Mean current (mA)','Retention (%)'],rows);status(($('density').checked&&!(area>0)?'Enter a positive electrode area for current density. ':'')+potentialStatus(active,target)+'');return rendered;}
 function download(name,content,type){let u=URL.createObjectURL(new Blob([content],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
 for(let m of modes){let b=document.createElement('button');b.textContent=m;b.onclick=()=>{mode=m;refresh();};$('tabs').append(b);}
@@ -244,7 +276,7 @@ $('files').onchange=async e=>{
    catch(err){if(err.name==='AbortError'||importCancelled)break;errors.push(file.name+': '+err.message);}
    completed++;progress();await importPaint();
   }
-  $('importCancel').hidden=true;if(newTypes.length){projectDirty=true;phase='plot';stage('Preparing graph preview');$('importFileName').textContent='';await importPaint();mode=newTypes[0]==='Gas'?'Gas / FE':newTypes[0];if(mode==='CA'&&importedSamples.some(d=>d.quantity==='charge'))$('caSignal').value='charge';if(grouping.mode==='automatic'&&importedSamples.length){if(grouping.preview&&dialog.open)dialog.close();await autoGroup(importedSamples);}await refresh();await homePlot();await importPaint();}
+  $('importCancel').hidden=true;if(newTypes.length){projectDirty=true;phase='plot';stage('Preparing graph preview');$('importFileName').textContent='';await importPaint();mode=newTypes[0]==='Gas'?'Gas / FE':newTypes[0];if(mode==='CA'&&importedSamples.some(d=>d.quantity==='charge'))$('caSignal').value='charge';else if(['CA','CV'].includes(mode)&&!importedSamples.some(d=>!d.quantity||d.quantity==='current')){let q=importedSamples.find(d=>d.type===mode)?.quantity;if(['cell','measured','potential'].includes(q))$(mode==='CV'?'cvSignal':'caSignal').value=q==='cell'?'cell':'measured';}if(grouping.mode==='automatic'&&importedSamples.length){if(grouping.preview&&dialog.open)dialog.close();await autoGroup(importedSamples);}await refresh();await homePlot();await importPaint();}
   if(!importCancelled){phase='done';progress();}stage(importCancelled?'Import cancelled; completed files retained':errors.length?'Import completed with warnings':'Import complete');
  }catch(err){errors.push('Preparing graph: '+err.message);stage('Import could not be completed');}
  finally{clearInterval(timer);clock();importBusy=false;$('importCancel').hidden=true;$('add').disabled=false;$('open').disabled=false;if(errors.length){$('importDialogTitle').textContent=successful?'Import warnings':'Import unsuccessful';$('importErrors').textContent=errors.join('\n');$('importClose').hidden=false;status(errors.join('\n'));}else{dialog.close();if(importCancelled)status('Import cancelled. '+successful+' completed file(s) retained.');}}
@@ -297,7 +329,7 @@ const projectTypes=[{description:'EChem project',accept:{'application/json':['.j
 const projectMagic='PLOTBENCH-ECHEM-2';
 
 // Only persisted sample fields belong in metadata; never stringify derived point arrays.
-const savedSampleKeys=['id','name','type','show','format','shiftOpen','timeShift','shiftSpan','cycles','cycleConfig','potentialSettings','chargeConfig','gc','gcShortName','experimentalImported','experimentalManual','experimentalInclude','sourceName','groupAssignment','detectedGroup','groupDashOverride','quantity'];
+const savedSampleKeys=['id','name','type','show','format','shiftOpen','timeShift','shiftSpan','cycles','cycleConfig','potentialSettings','chargeConfig','gc','gcShortName','experimentalImported','experimentalManual','experimentalInclude','sourceName','groupAssignment','detectedGroup','groupDashOverride','quantity','sourceTechnique','sessionName'];
 function safeProjectMeta(d){let meta={};for(let k of savedSampleKeys)if(d[k]!==undefined)meta[k]=d[k];return meta;}
 function projectSampleRecord(d){let series=d.points?[d.points]:(d.channels||[]).map(c=>c.points);return {kind:'sample',meta:safeProjectMeta(d),channels:d.channels?.map(c=>({ch:c.ch})),lengths:series.map(p=>p.length)};}
 

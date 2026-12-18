@@ -1,6 +1,7 @@
 /* EChem dataset manager and independent photocurrent group analysis. */
 (()=>{'use strict';
-const by=id=>document.getElementById(id);
+const by=id=>document.getElementById(id)||window.EChemDetached?.find(id)||null;
+const plotLib=()=>by('ecBatchPlot').ownerDocument.defaultView.Plotly||window.Plotly;
 let sort='order',ascending=true,model=null;
 const el=(tag,text,fn)=>{let n=document.createElement(tag);if(text!=null)n.textContent=text;if(fn)n.onclick=fn;return n;};
 function windowWire(d,open,render){let h=d.querySelector('.ecBatchHeader'),drag=null;
@@ -9,8 +10,8 @@ h.querySelector('button').onclick=()=>d.close();
 h.onpointerdown=e=>{if(e.button!==0||e.target.closest('button'))return;let r=d.getBoundingClientRect();d.style.left=r.left+'px';d.style.top=r.top+'px';d.style.right='auto';drag={x:e.clientX,y:e.clientY,l:r.left,t:r.top};h.setPointerCapture(e.pointerId);e.preventDefault();};
 h.onpointermove=e=>{if(drag){d.style.left=Math.max(0,Math.min(innerWidth-d.offsetWidth,drag.l+e.clientX-drag.x))+'px';d.style.top=Math.max(0,Math.min(innerHeight-d.offsetHeight,drag.t+e.clientY-drag.y))+'px';}};
 for(let k of ['pointerup','pointercancel','lostpointercapture'])h.addEventListener(k,()=>drag=null);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&d.open)d.close();});
-document.addEventListener('pointerdown',e=>{if(d.open&&!d.contains(e.target)&&!e.target.closest('#'+open))d.close();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&d.ownerDocument===document&&d.open)d.close();});
+document.addEventListener('pointerdown',e=>{if(d.ownerDocument===document&&d.open&&!d.contains(e.target)&&!e.target.closest('#'+open))d.close();});
 }
 function fields(d){let parts=(d.sourceName||d.name).replace(/\.[^.]+$/,'').split('_');return [parts[0]||'',parts[1]||'',parts[2]||''];}
 function group(d){let f=fields(d),k=by('ecBatchGroupBy').value;return d.batchGroup|| (k==='existing'?(groupAssignment(d)?.label||d.name):k==='first'?f[0]:k==='second'?f[1]:k==='third'?f[2]:k==='firstsecond'?f.slice(0,2).join(' · '):d.name)||'Ungrouped';}
@@ -28,7 +29,7 @@ function rawSignal(d,signal){let seg=chopSegments(d),light=seg.filter(z=>z.on).s
 function stats(v){let mean=v.reduce((s,x)=>s+x,0)/v.length;return {mean,sd:v.length>1?Math.sqrt(v.reduce((s,x)=>s+(x-mean)**2,0)/(v.length-1)):null,n:v.length};}
 function calculate(){model=null;let notice=by('ecBatchNotice'),signal=by('ecBatchSignal').value,items=samplePeers().filter(d=>d.show&&d.type==='LSV'),step=num('ecBatchStep',.01),targets=by('ecBatchTargets').value.split(/[,; ]+/).filter(Boolean).map(Number);if(!(step>0)||targets.some(x=>!Number.isFinite(x))){notice.textContent='Enter a positive grid spacing and valid target potentials.';return;}if($('density').checked&&!(num('area')>0)){notice.textContent='Set a positive electrode area before using current density.';return;}
 let curves=items.map(d=>({d,g:group(d),p:rawSignal(d,signal)})).filter(z=>z.p.length>=2),groups=new Map();for(let c of curves){if(!groups.has(c.g))groups.set(c.g,[]);groups.get(c.g).push(c);}
-if(!curves.length){notice.textContent='No valid extracted pulses. Check light transition polarity and pulse averaging settings.';Plotly.purge(by('ecBatchPlot'));return;}
+if(!curves.length){notice.textContent='No valid extracted pulses. Check light transition polarity and pulse averaging settings.';plotLib().purge(by('ecBatchPlot'));return;}
 let series=[],summary=[],membership=curves.map(c=>[c.d.name,c.g]),plot=[],layout=by('ecBatchLayout').value,sd=by('ecBatchSD').checked,individual=by('ecBatchIndividuals').checked,units=$('unit').selectedOptions[0].textContent+($('density').checked?'/cm²':''),ylabel=(signal==='net'?'Net photocurrent':signal==='light'?'Light current':'Dark current')+' ('+units+')';
 for(let [g,cs] of groups){let color=distinctColor(series.length),lo=Math.max(...cs.map(c=>c.p[0].x)),hi=Math.min(...cs.map(c=>c.p.at(-1).x)),points=[];if(hi>=lo){let n=Math.min(3000,Math.floor((hi-lo)/step)+1);for(let i=0;i<n;i++){let x=lo+i*step,values=cs.map(c=>interpolate(c.p,x));if(values.every(Number.isFinite))points.push({x,...stats(values)});}}
 let index=series.length+1,axis=layout==='panels'&&index>1?String(index):'',base={xaxis:'x'+axis,yaxis:'y'+axis};series.push({g,color,points,cs});for(let x of targets){let v=cs.map(c=>interpolate(c.p,x)).filter(Number.isFinite);if(v.length){let r=stats(v);summary.push([g,x,r.mean,r.sd,r.n,cs.length]);}}
@@ -39,7 +40,7 @@ plot.push({...base,name:g+' (n='+cs.length+')',x:points.map(p=>p.x),y:points.map
 }
 if(layout==='bars')for(let [i,x] of targets.entries()){let rows=summary.filter(r=>r[1]===x);plot.push({type:'bar',name:x+' V',x:rows.map(r=>r[0]),y:rows.map(r=>r[2]),error_y:{type:'data',array:rows.map(r=>r[3]??0),visible:sd},customdata:rows.map(r=>r[4]),hovertemplate:'%{x}: %{y}<br>n=%{customdata}<extra></extra>'});}
 let axis={title:'Original measured potential (V)',automargin:true},ly={paper_bgcolor:'#fff',plot_bgcolor:'#fff',font:{color:'#30343b'},margin:{l:65,r:20,t:20,b:70},xaxis:layout==='bars'?{title:'Group',automargin:true}:axis,yaxis:{title:ylabel,automargin:true},barmode:'group',showlegend:true};if(layout==='panels'){let cols=Math.min(3,series.length);ly.grid={rows:Math.ceil(series.length/cols),columns:cols,pattern:'independent'};for(let i=2;i<=series.length;i++){ly['xaxis'+i]={...axis};ly['yaxis'+i]={title:ylabel,automargin:true};}}
-Plotly.react(by('ecBatchPlot'),plot,ly,{responsive:true,displaylogo:false});
+plotLib().react(by('ecBatchPlot'),plot,ly,{responsive:true,displaylogo:false});
 let headers=['Group','Original potential (V)','Mean ('+units+')','Sample SD ('+units+')','n available','n in group'];let table=by('ecBatchStats');table.replaceChildren();let head=table.createTHead().insertRow();for(let h of headers)head.append(el('th',h));let body=table.createTBody();for(let row of summary){let tr=body.insertRow();for(let x of row)tr.insertCell().textContent=x==null?'—':typeof x==='number'?Number(x.toPrecision(6)):x;}
 model={series,summary,headers,membership,layout,signal,ylabel,units};
 notice.textContent=curves.length+' / '+items.length+' curves used · '+groups.size+' groups · original measured potential; no alignment offsets used. SD is across datasets, not necessarily independent electrodes. Curves use the common measured range without extrapolation.';markProjectDirty();}
@@ -50,5 +51,5 @@ by('ecBatchSelect').onclick=()=>selectFiltered('all');by('ecBatchDeselect').oncl
 by('ecBatchAssign').onclick=()=>{let label=by('ecBatchName').value.trim();if(!label)return;for(let d of samplePeers().filter(d=>sampleSelection.has(d.id)))d.batchGroup=label;markProjectDirty();manager();};by('ecBatchClear').onclick=()=>{for(let d of samplePeers().filter(d=>sampleSelection.has(d.id)))delete d.batchGroup;markProjectDirty();manager();};
 by('ecBatchCalculate').onclick=calculate;by('ecBatchCsv').onclick=()=>{if(!model)return;let q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';download('EChem-photocurrent-statistics.csv',[model.headers,...model.summary].map(r=>r.map(q).join(',')).join('\n'),'text/csv');};by('ecBatchOrigin').onclick=async()=>{if(!model)return;let p=exports();try{await PBLocalOrigin.send({schema:'plotbench.graph.v1',module:'ECHEM',exportRevision:1,...p});by('ecBatchNotice').textContent+=' · Sent to Origin.';}catch(e){by('ecBatchNotice').textContent=e.message;}};
 for(let id of ['ecBatchSignal','ecBatchLayout','ecBatchSD','ecBatchTargets','ecBatchStep','ecBatchIndividuals'])by(id).onchange=()=>{model=null;markProjectDirty();by('ecBatchNotice').textContent='Settings changed. Click Calculate to update results.';};
-window.EChemBatch={refresh(){by('ecGroupShortcut').hidden=mode!=='LSV';if(mode!=='LSV'&&by('ecGroupAnalysis').open)by('ecGroupAnalysis').close();manager();},exports};window.EChemBatch.refresh();
+window.EChemBatch={redraw(){if(model)calculate();},hasResults(){return !!model;},refresh(){by('ecGroupShortcut').hidden=mode!=='LSV';if(mode!=='LSV'&&by('ecGroupAnalysis').open)by('ecGroupAnalysis').close();manager();},exports};window.EChemBatch.refresh();
 })();

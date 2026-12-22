@@ -1,9 +1,19 @@
 {
-  "version": "1.6.1",
+  "version": "1.6.2",
   "date": "2026-12-22",
-  "build": "cb-20261222-r20",
+  "build": "cb-20261222-r21",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
+    {
+      "version": "1.6.2",
+      "date": "2026-12-22",
+      "commit": "cf4d844",
+      "changes": [
+        "Strictly curated board highlights during opening lessons, including combined mode",
+        "Two engine recommendations expanded; additional moves and principal variations expandable",
+        "Strategy schematic visible at top of Learn panel; compact lesson explanations and candidate lists"
+      ]
+    },
     {
       "version": "1.6.1",
       "date": "2026-12-22",

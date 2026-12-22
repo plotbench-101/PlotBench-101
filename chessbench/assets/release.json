@@ -1,9 +1,17 @@
 {
-  "version": "1.7.9",
+  "version": "1.7.10",
   "date": "2026-12-22",
-  "build": "cb-20261222-r38",
+  "build": "cb-20261222-r39",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
+    {
+      "version": "1.7.10",
+      "date": "2026-12-22",
+      "commit": "09c84ac",
+      "changes": [
+        "Move analysis performance selector into always-visible Engine strength panel for quick access on desktop and mobile"
+      ]
+    },
     {
       "version": "1.7.9",
       "date": "2026-12-22",

@@ -1,9 +1,19 @@
 {
-  "version": "1.4.1",
+  "version": "1.4.2",
   "date": "2026-12-22",
-  "build": "cb-20261222-r5",
+  "build": "cb-20261222-r6",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
+    {
+      "version": "1.4.2",
+      "date": "2026-12-22",
+      "commit": "8317445",
+      "changes": [
+        "Lower default 3D camera elevation to 45 degrees and extend adjustment range to 30–85 degrees",
+        "Classic green and warm sand 3D board palettes",
+        "Matte pieces, raised platform, directional soft contact shadows and turquoise rounded destination highlights"
+      ]
+    },
     {
       "version": "1.4.1",
       "date": "2026-12-22",

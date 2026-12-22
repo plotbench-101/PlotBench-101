@@ -1,0 +1,50 @@
+{
+  "version": "1.3.1",
+  "date": "2026-12-22",
+  "build": "cb-20261222-r1",
+  "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
+  "history": [
+    {
+      "version": "1.3.1",
+      "date": "2026-12-22",
+      "changes": [
+        "Visible release number and build ID",
+        "Automatic update checks and reload control",
+        "Shared release history"
+      ]
+    },
+    {
+      "version": "1.3.0",
+      "date": "2026-12-22",
+      "commit": "6eab33e",
+      "changes": [
+        "Rounded vector pieces, independent browser branches, protected main line",
+        "Navigation, move table, learning tabs, responsive layout, PGN import and bookmarks"
+      ]
+    },
+    {
+      "version": "1.2.0",
+      "date": "2026-12-22",
+      "commit": "45a1c24",
+      "changes": [
+        "Queen branding and favicon"
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "date": "2026-12-21",
+      "commit": "674742f",
+      "changes": [
+        "Strategic diagrams and mobile layout"
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "date": "2026-12-21",
+      "commit": "5b6c04a",
+      "changes": [
+        "Initial opening trainer"
+      ]
+    }
+  ]
+}

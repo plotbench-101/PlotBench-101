@@ -1,9 +1,19 @@
 {
-  "version": "1.5.9",
+  "version": "1.6.0",
   "date": "2026-12-22",
-  "build": "cb-20261222-r18",
+  "build": "cb-20261222-r19",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
+    {
+      "version": "1.6.0",
+      "date": "2026-12-22",
+      "commit": "4b4dfd0",
+      "changes": [
+        "Repository-hosted Stockfish 19 Lite JS and WASM, direct same-origin Worker",
+        "UCI readiness deadline and legal-move self-test before real search",
+        "Persistent position cache, centered expanded progress popup and raw engine log"
+      ]
+    },
     {
       "version": "1.5.9",
       "date": "2026-12-22",

@@ -1,9 +1,19 @@
 {
-  "version": "1.6.5",
+  "version": "1.6.6",
   "date": "2026-12-22",
-  "build": "cb-20261222-r24",
+  "build": "cb-20261222-r25",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
+    {
+      "version": "1.6.6",
+      "date": "2026-12-22",
+      "commit": "0f37b4e",
+      "changes": [
+        "Move engine difficulty into a prominent left sidebar card; enlarge typography and prioritize learning content",
+        "Collapse secondary legend, analysis and quick controls; highlight turn, strategy and Next action",
+        "Prevent board redraws from vertically scrolling branch tabs; preserve scroll positions during 2D and 3D drag"
+      ]
+    },
     {
       "version": "1.6.5",
       "date": "2026-12-22",

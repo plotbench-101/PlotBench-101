@@ -1,9 +1,19 @@
 {
-  "version": "1.7.8",
+  "version": "1.7.9",
   "date": "2026-12-22",
-  "build": "cb-20261222-r37",
+  "build": "cb-20261222-r38",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
+    {
+      "version": "1.7.9",
+      "date": "2026-12-22",
+      "commit": "e6e0a77",
+      "changes": [
+        "Grouped MultiPV destination checks with progressive preliminary ratings and compatible baseline reuse",
+        "Automatic mobile fast and desktop balanced performance profiles",
+        "Deep strategy search on demand; board analysis takes priority"
+      ]
+    },
     {
       "version": "1.7.8",
       "date": "2026-12-22",

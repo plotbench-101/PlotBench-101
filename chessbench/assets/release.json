@@ -1,9 +1,20 @@
 {
-  "version": "1.5.7",
+  "version": "1.5.8",
   "date": "2026-12-22",
-  "build": "cb-20261222-r16",
+  "build": "cb-20261222-r17",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
+    {
+      "version": "1.5.8",
+      "date": "2026-12-22",
+      "commit": "f6e96c1",
+      "changes": [
+        "Expanded engine recommendations up to 100 or all legal moves; default five",
+        "Independent board rank count default three, depth up to 22",
+        "Direct sidebar engine settings and stop analysis controls",
+        "Retain available preliminary results on stop and adapt search timeout"
+      ]
+    },
     {
       "version": "1.5.7",
       "date": "2026-12-22",

@@ -1,9 +1,19 @@
 {
-  "version": "1.6.6",
+  "version": "1.6.7",
   "date": "2026-12-22",
-  "build": "cb-20261222-r25",
+  "build": "cb-20261222-r26",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
+    {
+      "version": "1.6.7",
+      "date": "2026-12-22",
+      "commit": "40bbb75",
+      "changes": [
+        "Dynamic position-awareness diagrams beyond curated opening lessons",
+        "Preview selectable Stockfish continuations step by step with legal-move validation and separate mini-board",
+        "Highlight checks, attacked pieces, legal captures and central influence; retain curated opening diagrams"
+      ]
+    },
     {
       "version": "1.6.6",
       "date": "2026-12-22",

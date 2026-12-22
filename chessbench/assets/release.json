@@ -1,9 +1,19 @@
 {
-  "version": "1.7.10",
+  "version": "1.7.11",
   "date": "2026-12-22",
-  "build": "cb-20261222-r39",
+  "build": "cb-20261222-r40",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
+    {
+      "version": "1.7.11",
+      "date": "2026-12-22",
+      "commit": "db4f3a7",
+      "changes": [
+        "Lightweight mode default on desktop and mobile; automatic guided searches limited to depth 5, 3 lines and 15000 nodes",
+        "Selected-piece quality checks on demand; no automatic destination refinement in Lightweight mode",
+        "Deep strategy remains on demand; existing performance profiles retained"
+      ]
+    },
     {
       "version": "1.7.10",
       "date": "2026-12-22",

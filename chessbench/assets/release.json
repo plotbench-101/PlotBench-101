@@ -1,9 +1,19 @@
 {
-  "version": "1.7.5",
+  "version": "1.7.6",
   "date": "2026-12-22",
-  "build": "cb-20261222-r34",
+  "build": "cb-20261222-r35",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
+    {
+      "version": "1.7.6",
+      "date": "2026-12-22",
+      "commit": "933a2bd",
+      "changes": [
+        "Advanced analysis preferences with unrestricted or playing-strength-linked search depth",
+        "Adjustable move-quality depth and relaxed, balanced or strict filters",
+        "Shared analysis profile for guided recommendations and quality checks; separate strategy depth retained"
+      ]
+    },
     {
       "version": "1.7.5",
       "date": "2026-12-22",

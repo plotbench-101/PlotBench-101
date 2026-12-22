@@ -1,9 +1,20 @@
 {
-  "version": "1.4.4",
+  "version": "1.5.0",
   "date": "2026-12-22",
-  "build": "cb-20261222-r8",
+  "build": "cb-20261222-r9",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
+    {
+      "version": "1.5.0",
+      "date": "2026-12-22",
+      "commit": "975f843",
+      "changes": [
+        "Structured move explanations, trade-offs, memory cues and long-term plans",
+        "Opponent reply cards, opening objectives and future-plan arrows in 2D and 3D",
+        "Quick, Standard, Detailed and Quiz teaching levels",
+        "Active recall flashcards with device-local spaced review scheduling"
+      ]
+    },
     {
       "version": "1.4.4",
       "date": "2026-12-22",

@@ -1,0 +1,1 @@
+Stockfish.js 19 Lite single-threaded, GPL-3.0. Upstream source and build instructions: https://github.com/nmrugg/stockfish.js ; engine source: https://github.com/official-stockfish/Stockfish . Distribution copied from https://github.com/Fluxflyes/Chessmirror- (stockfish-19-lite-single.js and .wasm). See the engine script license header and upstream licensing files.

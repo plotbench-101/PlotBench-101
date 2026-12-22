@@ -1,9 +1,20 @@
 {
-  "version": "1.5.5",
+  "version": "1.5.6",
   "date": "2026-12-22",
-  "build": "cb-20261222-r14",
+  "build": "cb-20261222-r15",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
+    {
+      "version": "1.5.6",
+      "date": "2026-12-22",
+      "commit": "9e4604f",
+      "changes": [
+        "Automatic Stockfish MultiPV analysis in guided learning with adjustable 1–5 recommendations and depth",
+        "Numbered ranking markers in 2D and ranking colours in 3D",
+        "Engine scores and principal variations separate from curated commentary",
+        "Position cache, cancellation of stale searches and curated fallback on engine failure"
+      ]
+    },
     {
       "version": "1.5.5",
       "date": "2026-12-22",

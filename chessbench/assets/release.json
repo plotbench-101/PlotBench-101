@@ -1,9 +1,20 @@
 {
-  "version": "1.5.6",
+  "version": "1.5.7",
   "date": "2026-12-22",
-  "build": "cb-20261222-r15",
+  "build": "cb-20261222-r16",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
+    {
+      "version": "1.5.7",
+      "date": "2026-12-22",
+      "commit": "cc34007",
+      "changes": [
+        "Responsive three-column desktop layout with collapsible and resizable learning guide, compact mobile layout",
+        "Live opening goals, memory cue, move legend, engine status and quick controls",
+        "Progressive complete MultiPV results and engine-assisted Next beyond curated lines",
+        "Retry and timeout handling, factual position-based move observations"
+      ]
+    },
     {
       "version": "1.5.6",
       "date": "2026-12-22",

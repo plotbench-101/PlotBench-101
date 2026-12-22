@@ -1,9 +1,19 @@
 {
-  "version": "1.5.4",
+  "version": "1.5.5",
   "date": "2026-12-22",
-  "build": "cb-20261222-r13",
+  "build": "cb-20261222-r14",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
+    {
+      "version": "1.5.5",
+      "date": "2026-12-22",
+      "commit": "949709e",
+      "changes": [
+        "Black dark-mode page background and dark charcoal panels",
+        "Distinguish preferred lesson moves, alternative curated moves, sharp lines and other legal moves in both views",
+        "Matching colours in candidate move explanations and board legend"
+      ]
+    },
     {
       "version": "1.5.4",
       "date": "2026-12-22",

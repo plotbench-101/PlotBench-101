@@ -1,9 +1,19 @@
 {
-  "version": "1.3.1",
+  "version": "1.3.2",
   "date": "2026-12-22",
-  "build": "cb-20261222-r1",
+  "build": "cb-20261222-r2",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
+    {
+      "version": "1.3.2",
+      "date": "2026-12-22",
+      "commit": "1e07edc",
+      "changes": [
+        "Redesigned all twelve chess piece assets with rounded traditional silhouettes",
+        "Subtle shading, layered bases and improved outlines",
+        "Consistent artwork on main board, strategic schematics and comparison boards"
+      ]
+    },
     {
       "version": "1.3.1",
       "date": "2026-12-22",

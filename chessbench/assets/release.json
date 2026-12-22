@@ -1,9 +1,19 @@
 {
-  "version": "1.3.2",
+  "version": "1.3.3",
   "date": "2026-12-22",
-  "build": "cb-20261222-r2",
+  "build": "cb-20261222-r3",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
+    {
+      "version": "1.3.3",
+      "date": "2026-12-22",
+      "commit": "6b39307",
+      "changes": [
+        "Two selectable vector chess sets inspired by supplied references",
+        "Geometric faceted set is default; classic silhouette set is optional",
+        "Piece previews and remembered device preference"
+      ]
+    },
     {
       "version": "1.3.2",
       "date": "2026-12-22",

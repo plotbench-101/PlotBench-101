@@ -1,9 +1,19 @@
 {
-  "version": "1.7.11",
+  "version": "1.8.0",
   "date": "2026-12-22",
-  "build": "cb-20261222-r40",
+  "build": "cb-20261222-r41",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
+    {
+      "version": "1.8.0",
+      "date": "2026-12-22",
+      "commit": "89aea53",
+      "changes": [
+        "Restore the simpler v1.7.3 opening trainer and remove automatic move-quality analysis",
+        "Retain mobile swipeable Strategy Vision, rounded squares and original per-side Elo controls",
+        "Deep strategy on demand; automatic recommendations capped at depth 7, four search lines and 30000 nodes"
+      ]
+    },
     {
       "version": "1.7.11",
       "date": "2026-12-22",

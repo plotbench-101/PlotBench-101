@@ -1,47 +1,9 @@
 {
-  "version": "1.6.9",
+  "version": "1.6.5",
   "date": "2026-12-22",
-  "build": "cb-20261222-r28",
+  "build": "cb-20261222-r24",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
-    {
-      "version": "1.6.9",
-      "date": "2026-12-22",
-      "commit": "3e3e7a5",
-      "changes": [
-        "More pronounced rounded 2D board squares with proportional corner radii on desktop and mobile"
-      ]
-    },
-    {
-      "version": "1.6.8",
-      "date": "2026-12-22",
-      "commit": "d521c2b",
-      "changes": [
-        "Preserve mobile board position during taps, Next, moves and redraws",
-        "Disable mobile scroll anchoring and avoid pointer-focus scrolling",
-        "Move expandable mobile move explorer below navigation controls"
-      ]
-    },
-    {
-      "version": "1.6.7",
-      "date": "2026-12-22",
-      "commit": "40bbb75",
-      "changes": [
-        "Dynamic position-awareness diagrams beyond curated opening lessons",
-        "Preview selectable Stockfish continuations step by step with legal-move validation and separate mini-board",
-        "Highlight checks, attacked pieces, legal captures and central influence; retain curated opening diagrams"
-      ]
-    },
-    {
-      "version": "1.6.6",
-      "date": "2026-12-22",
-      "commit": "0f37b4e",
-      "changes": [
-        "Move engine difficulty into a prominent left sidebar card; enlarge typography and prioritize learning content",
-        "Collapse secondary legend, analysis and quick controls; highlight turn, strategy and Next action",
-        "Prevent board redraws from vertically scrolling branch tabs; preserve scroll positions during 2D and 3D drag"
-      ]
-    },
     {
       "version": "1.6.5",
       "date": "2026-12-22",

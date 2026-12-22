@@ -1,9 +1,19 @@
 {
-  "version": "1.6.9",
+  "version": "1.7.0",
   "date": "2026-12-22",
-  "build": "cb-20261222-r28",
+  "build": "cb-20261222-r29",
   "uiCommit": "6eab33e4b6bbfb879092c7ebc566bc40f267a4ea",
   "history": [
+    {
+      "version": "1.7.0",
+      "date": "2026-12-22",
+      "commit": "4dc24c0",
+      "changes": [
+        "Independent depth-16 strategic search restricted to the selected move",
+        "One, three or five move-pair diagrams with validated continuation and step-by-step view",
+        "Position-based material, pawn structure, bishop pair, open file and central influence explanations"
+      ]
+    },
     {
       "version": "1.6.9",
       "date": "2026-12-22",

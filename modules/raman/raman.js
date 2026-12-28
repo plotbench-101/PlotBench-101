@@ -17,8 +17,9 @@ async function readFile(f){if(/\.(xlsx|xls)$/i.test(f.name)){if(!window.XLSX)thr
 
 async function importWitec(f){
  if(!window.PBWitec)throw Error('WITec reader not loaded. Refresh Raman Studio.');
- status('Reading WITec project locally: '+f.name);const project=PBWitec.parse(await f.arrayBuffer());
+ status('Reading WITec project locally: '+f.name);const project=window.PBWitec.parse(await f.arrayBuffer());
  if(!project.spectra.length)throw Error('No supported point spectra. '+project.warnings.join(' | '));
+ status('Decoded '+project.spectra.length+' spectra and '+project.images.length+' images. Select spectra in the import dialog.');
  return new Promise(resolve=>{
   let settled=false;const finish=n=>{if(settled)return;settled=true;$('modal').removeEventListener('close',cancel);resolve(n);};const cancel=()=>finish(0);
   const options=sp=>{const prefix=sp.name.split('--Spectrum--')[0];return '<option value="">No image attached</option>'+project.images.map(im=>'<option value="'+im.id+'">'+esc(im.name)+(im.name.split('--Video Image--')[0]===prefix?' (same sample name)':'')+'</option>').join('');};
@@ -27,13 +28,25 @@ async function importWitec(f){
   const boxes=()=>[...$('modalBody').querySelectorAll('[data-wip-id]')];
   $('wipAll').onclick=()=>boxes().forEach(b=>b.checked=true);$('wipNone').onclick=()=>boxes().forEach(b=>b.checked=false);
   $('wipCancel').onclick=()=>$('modal').close();
-  const cached=new Map(),image=id=>{if(!cached.has(id)){const im=project.images.find(q=>q.id===id);if(!im)return null;cached.set(id,PBWitec.imageData(project,im));}return cached.get(id);};
+  const cached=new Map(),image=id=>{if(!cached.has(id)){const im=project.images.find(q=>q.id===id);if(!im)return null;cached.set(id,window.PBWitec.imageData(project,im));}return cached.get(id);};
   $('modalBody').querySelectorAll('[data-wip-preview]').forEach(b=>b.onclick=()=>{let id=Number($('modalBody').querySelector('[data-wip-image="'+b.dataset.wipPreview+'"]').value),im=image(id);let row=b.closest('.wipRow'),old=row.querySelector('img');if(old)old.remove();if(im){let pic=document.createElement('img');pic.className='wipPreview';pic.src=im.data;pic.alt=im.name;row.append(pic);}});
-  $('wipImport').onclick=()=>{let n=0;try{for(const box of boxes().filter(b=>b.checked)){const sp=project.spectra.find(q=>q.id===Number(box.dataset.wipId)),id=Number($('modalBody').querySelector('[data-wip-image="'+sp.id+'"]').value);add(sp.name,sp.x.map((x,i)=>[x,sp.y[i]]),{sourceName:f.name,witec:{id:sp.id,laser:sp.laser,metadata:sp.metadata},image:image(id)});n++;}finish(n);$('modal').close();}catch(e){finish(n);$('modal').close();status('WITec import error: '+e.message);}};
+  $('wipImport').onclick=()=>{let n=0;try{for(const box of boxes().filter(b=>b.checked)){const sp=project.spectra.find(q=>q.id===Number(box.dataset.wipId)),id=Number($('modalBody').querySelector('[data-wip-image="'+sp.id+'"]').value);add(sp.name,sp.x.map((x,i)=>[x,sp.y[i]]),{sourceName:f.name,witec:{id:sp.id,laser:sp.laser,metadata:sp.metadata},image:null});n++;if(id){try{samples.at(-1).image=image(id);}catch(err){project.warnings.push(sp.name+': image attachment failed: '+err.message);}}}finish(n);$('modal').close();if(project.warnings.length)status(project.warnings.join(' | '));}catch(e){const msg='WITec import error: '+e.message;finish(n);$('modal').close();alert(msg);}};
  });
 }
 
-$('add').onclick=()=>$('files').click();$('files').onchange=async e=>{remember();let errors=[],count=0;for(const f of e.target.files){try{if(/\.(wip|wid)$/i.test(f.name)){count+=await importWitec(f);}else{add(f.name,await readFile(f));count++;}}catch(err){errors.push(f.name+': '+err.message)}}e.target.value='';clearRange();refresh();status(count+' spectra imported. '+errors.join(' | '));};
+let importingFiles=false;
+async function importRamanFiles(input){
+ if(importingFiles)return;const files=Array.from(input.files||[]);input.value='';if(!files.length)return;
+ importingFiles=true;$('add').disabled=true;$('addWitec').disabled=true;remember();let count=0,errors=[];
+ try{for(const f of files){try{if(/\.(wip|wid)$/i.test(f.name)){count+=await importWitec(f);}else{add(f.name,await readFile(f));count++;}}catch(err){errors.push(f.name+': '+err.message);}}
+ if(count){clearRange();tab='Files';refresh();}
+ status(count+' spectra imported. '+errors.join(' | '));
+ if(errors.length)modal('<h3>Import diagnostic</h3><p>'+count+' spectra imported.</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(errors.join('\n'))+'</pre><p>WITec reader: '+(window.PBWitec?'loaded':'not loaded')+'</p>');
+ }catch(e){status('Import failed: '+e.message);alert('Import failed: '+e.message);}
+ finally{importingFiles=false;$('add').disabled=false;$('addWitec').disabled=false;}
+}
+$('add').onclick=()=>$('files').click();$('addWitec').onclick=()=>$('witecFiles').click();
+$('files').onchange=e=>importRamanFiles(e.target);$('witecFiles').onchange=e=>importRamanFiles(e.target);
 $('demo').onclick=()=>{remember();for(let j=0;j<3;j++){let p=[];for(let x=800;x<=3100;x+=3){let y=25+(x-800)*.008;for(const [c,a,w] of [[1350,60-j*15,35],[1580+j*2,110,24],[1620,8,18],[2680+j*3,130+j*15,42]])y+=a/(1+4*((x-c)/w)**2);p.push([x,y]);}add(['Demo · untreated','Demo · treated','Demo · reference'][j],p);}clearRange();refresh();status('Synthetic example spectra only — not experimental or database data.');};
 function download(name,data,type='text/plain'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 $('save').onclick=()=>download('raman-project.json',snapshot(),'application/json');$('open').onclick=()=>$('project').click();$('project').onchange=async e=>{try{let p=JSON.parse(await e.target.files[0].text());if(!Array.isArray(p.samples)||p.samples.some(s=>!Array.isArray(s.x)||!Array.isArray(s.y)||s.x.length!==s.y.length||s.raw?.length!==s.x.length))throw Error('Invalid Raman project');remember();restore(p);status('Project opened.');}catch(err){status(err.message);}e.target.value='';};$('undo').onclick=()=>{if(history.length)restore(JSON.parse(history.pop()));else status('Nothing to undo.');};

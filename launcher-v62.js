@@ -10,6 +10,10 @@ ids.push('echem');
 modules.push(['HER Closed','Closed reactor H₂ · AQY · TON · SCC · Test preview','#a98524','','']);
 icons.push('<path d="M22 7H42M25 7V24L12 49Q10 55 17 56H47Q54 55 52 49L39 24V7M18 42H46"/><circle cx="27" cy="35" r="3"/><circle cx="38" cy="29" r="2"/>');
 ids.push('herclosed');
+// Raman is intentionally excluded from readyModules until approved and tested.
+modules.push(['Raman','Raman spectra · Peak analysis · Export','#9b527f','Raman shift (cm⁻¹)','Intensity (a.u.)']);
+icons.push('<path d="M5 53H59M5 53V9M8 49H12Q16 49 19 29Q22 49 26 49H29Q33 49 36 11Q39 49 43 49H46Q50 49 53 34Q56 49 59 49"/><path d="M9 10L17 18M17 10L9 18" opacity=".65"/>');
+ids.push('raman');
 const grid=document.getElementById('modules');
 const ordered = [...modules.entries()].sort(([a],[b]) => Number(Object.hasOwn(readyModules,ids[b])) - Number(Object.hasOwn(readyModules,ids[a])) || a-b);
 for(const [i,m] of ordered){

@@ -11,6 +11,7 @@ PORT=47831
 LIMIT=60*1024*1024
 ASSETS=Path(getattr(sys,"_MEIPASS",Path(__file__).parent))
 TOKEN=secrets.token_urlsafe(32)
+INSTANCE=secrets.token_hex(12)
 requests=queue.Queue(maxsize=1)
 closing=threading.Event()
 
@@ -20,7 +21,7 @@ def invoke(payload):
     r=subprocess.run([str(ASSETS/"plotbench-host.exe")],
         input=struct.pack("<I",len(data))+data,capture_output=True,timeout=240,
         creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
-    if len(r.stdout)<4: raise RuntimeError("Origin host returned no response.")
+    if len(r.stdout)<4: raise RuntimeError(f"Origin host returned no response (exit {r.returncode}). Check Origin installation and license.")
     n=struct.unpack("<I",r.stdout[:4])[0]
     if n!=len(r.stdout)-4: raise RuntimeError("Invalid host response.")
     return json.loads(r.stdout[4:])
@@ -58,7 +59,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.permitted() or self.path!="/status":
             self.reply(403,{"ok":False});return
-        self.reply(200,{"ok":True,"version":"2.7-beta","ramanExportRevision":1,"echemExportRevision":1,"xpsExportRevision":29,"xrdExportRevision":45,"ftirExportRevision":17,"drsExportRevision":18,"tgaExportRevision":11,"magneticExportRevision":3,"plExportRevision":12,"emersonExportRevision":8,"betExportRevision":5,"xrfExportRevision":4,"dataextractExportRevision":10,"modules":["XRD","XPS","FTIR","DRS","TGA","MAGNETIC","PL","EMERSON","BET","XRF","DATAEXTRACT","ECHEM","RAMAN"],"service":"PlotBench Connect"})
+        self.reply(200,{"ok":True,"version":"2.7.1-beta","instance":INSTANCE,"ramanExportRevision":1,"echemExportRevision":1,"xpsExportRevision":29,"xrdExportRevision":45,"ftirExportRevision":17,"drsExportRevision":18,"tgaExportRevision":11,"magneticExportRevision":3,"plExportRevision":12,"emersonExportRevision":8,"betExportRevision":5,"xrfExportRevision":4,"dataextractExportRevision":10,"modules":["XRD","XPS","FTIR","DRS","TGA","MAGNETIC","PL","EMERSON","BET","XRF","DATAEXTRACT","ECHEM","RAMAN"],"service":"PlotBench Connect"})
     def do_POST(self):
         if not self.permitted() or self.headers.get("X-PlotBench-Request")!="1":
             self.reply(403,{"ok":False,"message":"Untrusted request."});return
@@ -97,7 +98,7 @@ def main():
     except tk.TclError:pass
     frame=ttk.Frame(app,padding=24);frame.pack(fill="both",expand=True)
     ttk.Label(frame,text="PlotBench Connect",font=("Segoe UI",22,"bold")).pack(anchor="w")
-    ttk.Label(frame,text="Local Origin integration · 2.7 beta / Raman r1 / EChem r1 / XPS r29 / XRD r45 / FTIR r17 / DRS r18 / TGA r11 + all analysis modules").pack(anchor="w")
+    ttk.Label(frame,text="Local Origin integration · 2.7.1 beta / Raman r1 / EChem r1 / XPS r29 / XRD r45 / FTIR r17 / DRS r18 / TGA r11 + all analysis modules").pack(anchor="w")
     status=tk.StringVar(value="Starting local connection…")
     ttk.Label(frame,textvariable=status,wraplength=480).pack(anchor="w",pady=16)
     ttk.Label(frame,text="Keep this window open while exporting. Only the official PlotBench website is permitted; you can choose to approve exports once per session. Closing this window disconnects the browser.",wraplength=480).pack(anchor="w")
@@ -157,6 +158,7 @@ def main():
     ttk.Button(frame,text="Save XRD diagnostic report",command=lambda:save_report("XRD")).pack(anchor="w",pady=(4,0))
     ttk.Button(frame,text="Save FTIR diagnostic report",command=lambda:save_report("FTIR")).pack(anchor="w",pady=(4,0))
     ttk.Button(frame,text="Save DRS diagnostic report",command=lambda:save_report("DRS")).pack(anchor="w",pady=(4,0))
+    ttk.Button(frame,text="Save Raman diagnostic report",command=lambda:save_report("RAMAN")).pack(anchor="w",pady=(4,0))
     ttk.Button(frame,text="Save TGA diagnostic report",command=lambda:save_report("TGA")).pack(anchor="w",pady=(4,0))
     ttk.Button(frame,text="Disconnect and close",command=close).pack(anchor="w",pady=12)
     app.protocol("WM_DELETE_WINDOW",close);app.after(100,poll);app.mainloop()

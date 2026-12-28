@@ -41,19 +41,27 @@ function matchImage(sp,images){
  if(related.length)return {id:related[0].im.id,reason:'Related sample name · preceding image (check)'};
  return null;
 }
-function siliconFit(sp,target=520.7){
- if(!Number.isFinite(target)||target<500||target>540)return null;
- const p=sp.x.map((x,i)=>[x,sp.y[i]]).filter(v=>v[0]>=target-20&&v[0]<=target+20&&v.every(Number.isFinite)).sort((a,b)=>a[0]-b[0]);if(p.length<10)return null;
- const left=p.slice(0,3),right=p.slice(-3),avg=(a,k)=>a.reduce((n,v)=>n+v[k],0)/a.length,x0=avg(left,0),x1=avg(right,0),y0=avg(left,1),y1=avg(right,1),z=p.map(([x,y])=>y-y0-(y1-y0)*(x-x0)/(x1-x0));
- let j=z.indexOf(Math.max(...z));if(j<2||j>=p.length-2||z[j]<=0)return null;
- const noise=Math.max(1e-12,...z.slice(0,3).map(Math.abs),...z.slice(-3).map(Math.abs));if(z[j]<10*noise)return null;
- let l=j,r=j;while(l>0&&z[l]>z[j]/2)l--;while(r<z.length-1&&z[r]>z[j]/2)r++;if(l===0||r===z.length-1)return null;const width=p[r][0]-p[l][0];if(width<1||width>20)return null;
- // Fit a local quadratic through the three points around the peak, on the actual nonuniform axis.
+function siliconDiagnostic(sp,target=520.7,opt={}){
+ const window=Number(opt.window??20),snr=Number(opt.snr??10),maxWidth=Number(opt.maxWidth??20),maxShift=Number(opt.maxShift??12),out={fit:null,reason:'',points:[],candidate:null};
+ const fail=reason=>({...out,reason});
+ if(!Number.isFinite(target)||target<500||target>540||!Number.isFinite(window)||window<5||window>100||!(snr>=1&&snr<=50)||!(maxWidth>=1&&maxWidth<=100)||!(maxShift>=1&&maxShift<=100))return fail('Invalid calibration parameters.');
+ const p=sp.x.map((x,i)=>[x,sp.y[i]]).filter(v=>v[0]>=target-window&&v[0]<=target+window&&v.every(Number.isFinite)).sort((a,b)=>a[0]-b[0]);out.points=p;if(p.length<5)return fail('Only '+p.length+' data points in the search window; at least five are required. Increase the window.');
+ const n=Math.max(1,Math.min(3,Math.floor(p.length/5))),left=p.slice(0,n),right=p.slice(-n),avg=(a,k)=>a.reduce((n,v)=>n+v[k],0)/a.length,x0=avg(left,0),x1=avg(right,0),y0=avg(left,1),y1=avg(right,1);if(!(x1>x0))return fail('Reference axis is not valid.');
+ const z=p.map(([x,y])=>y-y0-(y1-y0)*(x-x0)/(x1-x0)),j=z.indexOf(Math.max(...z));out.baseline=p.map(([x])=>y0+(y1-y0)*(x-x0)/(x1-x0));out.candidate=p[j][0];
+ if(j<1||j>=p.length-1||z[j]<=0)return fail('Maximum lies at the search-window edge or has no positive height above baseline.');
+ const noise=Math.max(1e-12,...z.slice(0,n).map(Math.abs),...z.slice(-n).map(Math.abs)),ratio=z[j]/noise;out.ratio=ratio;
+ let l=j,r=j;while(l>0&&z[l]>z[j]/2)l--;while(r<z.length-1&&z[r]>z[j]/2)r++;
+ const cross=(i,k)=>p[i][0]+(z[j]/2-z[i])*(p[k][0]-p[i][0])/(z[k]-z[i]);
+ const width=z[l]<=z[j]/2&&z[r]<=z[j]/2?cross(r-1,r)-cross(l,l+1):NaN;out.width=width;
  const a=p[j-1][0]-p[j][0],b=p[j+1][0]-p[j][0],u=(z[j-1]-z[j])/a,v=(z[j+1]-z[j])/b,A=(v-u)/(b-a),B=u-A*a,dx=-B/(2*A);
- if(!(A<0)||!Number.isFinite(dx)||dx<a||dx>b)return null;
- const center=p[j][0]+dx,shift=target-center;if(Math.abs(shift)>12)return null;
- return {reference:sp.name,referenceId:sp.id,center,target,shift,width,method:'Local quadratic peak fit after endpoint baseline subtraction'};
+ if(!(A<0)||!Number.isFinite(dx)||dx<a||dx>b)return fail('Local quadratic peak fit is unstable. Inspect the peak and use manual selection if appropriate.');
+ const center=p[j][0]+dx,shift=target-center;out.candidate=center;out.shift=shift;
+ if(ratio<snr)return fail('Peak-to-edge-residual ratio '+ratio.toFixed(2)+' is below the required '+snr+'.');
+ if(!Number.isFinite(width)||width<1||width>maxWidth)return fail('Estimated half-height width '+(Number.isFinite(width)?width.toFixed(2)+' cm⁻¹':'unresolved')+' is outside 1–'+maxWidth+' cm⁻¹.');
+ if(Math.abs(shift)>maxShift)return fail('Proposed offset '+shift.toFixed(3)+' cm⁻¹ exceeds ±'+maxShift+' cm⁻¹.');
+ out.fit={reference:sp.name,referenceId:sp.id,center,target,shift,width,method:'Local quadratic peak fit after endpoint baseline subtraction',parameters:{window,snr,maxWidth,maxShift}};return out;
 }
+function siliconFit(sp,target=520.7,opt={}){return siliconDiagnostic(sp,target,opt).fit;}
 function siliconReference(sp){return /^(?:si(?:o2)?|silicon)(?:[\s_-]*(?:ref(?:erence)?))?(?:--spectrum--|$)/i.test(sp.name);}
 function imageAnnotation(sp,img){
  const t=img.spatial;if(!t)return null;const a=t.A,scale=Math.hypot(a[0],a[3],a[6]);if(!(scale>0))return null;
@@ -61,5 +69,5 @@ function imageAnnotation(sp,img){
  let marker=null;if(sp.spatial){const q=sp.spatial,world=q.w.map((v,i)=>v-q.A[i*3]*q.m[0]-q.A[i*3+1]*q.m[1]-q.A[i*3+2]*q.m[2]),dx=world[0]-t.w[0],dy=world[1]-t.w[1],det=a[0]*a[4]-a[1]*a[3];if(Math.abs(det)>1e-12&&Math.abs(a[2])+Math.abs(a[5])+Math.abs(a[6])+Math.abs(a[7])<1e-8){const x=(a[4]*dx-a[1]*dy)/det+t.m[0],y=(-a[3]*dx+a[0]*dy)/det+t.m[1];if(x>=0&&x<img.width&&y>=0&&y<img.height)marker={x:x/img.width,y:y/img.height};}}
  return {marker,scaleFraction:length/(scale*img.width),scaleLabel:length+' µm',source:'Calibrated WITec spatial transform'};
 }
-root.PBWitec={imageAnnotation,parse,imageData,matchImage,siliconFit,siliconReference};
+root.PBWitec={siliconDiagnostic,imageAnnotation,parse,imageData,matchImage,siliconFit,siliconReference};
 })(typeof window==='undefined'?globalThis:window);

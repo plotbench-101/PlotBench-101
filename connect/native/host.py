@@ -438,7 +438,7 @@ def validate(p):
             for pt in pts:
                 if not isinstance(pt,list) or len(pt)!=2: raise ValueError("Invalid XY pair")
                 number(pt[0]);number(pt[1])
-    if p["module"]=="ECHEM":
+    if p["module"] in ("ECHEM","RAMAN"):
         for c in curves:
             if c.get("dash","solid") not in ("solid","dash","dot","dashdot","longdash","longdashdot"):raise ValueError("Invalid EChem line style")
             if not 0.1<=number(c.get("width",1.5))<=20:raise ValueError("Invalid EChem line width")
@@ -561,7 +561,7 @@ def export_xrd(p, session=None):
                             safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -w "+str(round(500*max(.1,min(20,f["lineWidth"]))))+"; set rr -pf 0;}","Restore individual line style "+str(k))
                 if module!="XRD":
                     for k,(_,c) in enumerate(traces,1):
-                        if module=="ECHEM":
+                        if module in ("ECHEM","RAMAN"):
                             style={"solid":0,"dash":1,"dot":2,"dashdot":3,"longdash":1,"longdashdot":3}[c.get("dash","solid")]
                             safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -d "+str(style)+";}","EChem line style "+str(k))
                         elif c.get("role")=="fit" or c.get("dash"):safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -d 1;}","Dashed fit "+str(k))

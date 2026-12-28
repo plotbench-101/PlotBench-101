@@ -5,6 +5,9 @@ on:
     paths:
       - 'connect/**'
       - '.github/workflows/connect-windows.yml'
+concurrency:
+  group: connect-windows-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
@@ -38,6 +41,7 @@ jobs:
           node --check modules/xps/xps-project-r29.js
           node --check curve-legend-v2.js
           node --check connect/local-export.js
+          node --check modules/raman/raman.js
           python connect/native/test_xps.py
           python connect/native/test_curve_labels.py
           python connect/native/test_xrd.py

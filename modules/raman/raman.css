@@ -69,3 +69,33 @@ body[data-pb-module=raman] .imageSampleName,body[data-pb-module=raman] .imageFil
 body[data-pb-module=raman] .largeSampleImage{display:block;max-width:100%;max-height:70vh;object-fit:contain;margin:auto}
 body[data-pb-module=raman] .sampleImageMark{font-size:.9rem;color:var(--pb-accent);flex:none}
 body[data-pb-module=raman] .sampleInfo{font-size:.78rem;color:var(--pb-muted);padding:.25rem}
+
+/* Compact FTIR-style quick controls and bounded graph/legend region. */
+body[data-pb-module=raman] .quickLayout{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .8rem;padding:.45rem .55rem;margin:.5rem 0;border:1px solid var(--pb-border);border-radius:.35rem;background:var(--pb-panel)}
+body[data-pb-module=raman] .quickLayout label{display:flex;align-items:center;gap:.35rem;font-size:.86rem}
+body[data-pb-module=raman] .quickLayout .sliderPair{width:7rem;flex:none}
+body[data-pb-module=raman] .quickLayout input[type=number]{width:3.5rem}
+body[data-pb-module=raman] .quickLayout button,body[data-pb-module=raman] .quickLayout select{padding:.25rem .4rem}
+body[data-pb-module=raman] .quickGroups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+body[data-pb-module=raman] .quickGroups .scaleGroup{margin:0;min-width:0}
+body[data-pb-module=raman] .quickGroups .rangePair{display:flex;gap:.4rem;flex-wrap:wrap}
+body[data-pb-module=raman] .quickGroups .rangePair label{gap:.3rem}
+body[data-pb-module=raman] .quickGroups input[type=range]{accent-color:var(--pb-accent);padding:0;max-width:62%}
+body[data-pb-module=raman] .quickGroups .sliderPair input[type=range]{max-width:none}
+body[data-pb-module=raman] #legendPane{min-height:0;align-self:stretch}
+body[data-pb-module=raman] #graphRow{align-items:flex-start}
+body[data-pb-module=raman] #legendSplit{align-self:stretch}
+body[data-pb-module=raman] #legendBox button{border:0;border-left:3px solid var(--pb-border);border-radius:3px;background:transparent;padding:.28rem .4rem;min-height:1.55rem}
+body[data-pb-module=raman] #legendBox button:hover{background:var(--pb-control)}
+body[data-pb-module=raman] #legendBox button.activeLegend{background:color-mix(in srgb,var(--pb-accent) 15%,var(--pb-panel));outline:1px solid var(--pb-accent)}
+body[data-pb-module=raman] .launcherConfirm{max-width:min(29rem,calc(100vw - 2rem));width:100%}
+body[data-pb-module=raman] .launcherConfirm .leaveHeading{display:flex;gap:.65rem;align-items:flex-start}
+body[data-pb-module=raman] .launcherConfirm .leaveMark{display:grid;place-items:center;border:1px solid var(--pb-border);border-radius:50%;width:1.8rem;height:1.8rem;flex:none}
+body[data-pb-module=raman] .launcherConfirm h3{margin:0 0 .25rem}
+body[data-pb-module=raman] .launcherConfirm .leaveNote{font-size:.87rem;line-height:1.5}
+body[data-pb-module=raman] .launcherConfirm .leavePrimary{width:100%;margin:0 0 .5rem;background:var(--pb-accent);color:var(--pb-accent-ink)}
+body[data-pb-module=raman] .launcherConfirm .leaveActions{display:flex;justify-content:space-between;gap:.5rem}
+body[data-pb-module=raman] .launcherConfirm .leaveDanger{color:#b24848;border-color:#b24848}
+@media(max-width:1100px){body[data-pb-module=raman] .quickGroups{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:800px){body[data-pb-module=raman] .quickGroups{grid-template-columns:1fr}body[data-pb-module=raman] #graphRow{display:block}body[data-pb-module=raman] #legendPane{max-height:10rem!important}}
+@media print{body[data-pb-module=raman] .quickLayout,body[data-pb-module=raman] .quickGroups{display:none!important}}

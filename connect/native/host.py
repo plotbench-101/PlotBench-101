@@ -488,11 +488,29 @@ def xrd_page_geometry(ratio,font,labels,title,axes):
     page_h=height+band+heading+bottom+.25
     return dict(width=width,height=height,page_w=page_w,page_h=page_h,left=100*(page_w-width)/2/page_w,top=100*(band+heading+.25)/page_h,layer_w=100*width/page_w,layer_h=100*height/page_h,legendfont=legendfont,band=band,font=font)
 
+def raman_page_geometry(ratio,font,labels,title,axes,right):
+    """Compact Raman figure; reserve margins in physical units, not browser pixels."""
+    ratio=max(1.15,min(1.85,number(ratio)))
+    font=max(12,min(18,number(font)))
+    legendfont=max(10,min(13,font-1))
+    width=15.0
+    height=width/ratio
+    left=2.1 if axes["y"]["showTitle"] else 1.5
+    bottom=1.65 if axes["x"]["showTitle"] else 1.05
+    top=.65+(font*1.6/28.35 if title else 0)
+    # Right legend fits the actual label length, with a modest gap.
+    legend_w=(max((len(v) for v in labels),default=0)*.53*legendfont+32)/28.35 if labels and right else 0
+    legend_h=len(labels)*1.25*legendfont/28.35+.3 if labels else 0
+    band=legend_h if labels and not right else 0
+    pw=left+width+.65+legend_w
+    ph=top+band+max(height,legend_h if right else 0)+bottom
+    return dict(width=width,height=height,page_w=pw,page_h=ph,left=100*left/pw,top=100*(top+band)/ph,layer_w=100*width/pw,layer_h=100*height/ph,legendfont=legendfont,band=band,font=font)
+
 def export_xrd(p, session=None):
     """XPS r26 page/label method adapted to editable diffraction curves."""
     import contextlib, gc, datetime
     from pathlib import Path
-    module=p["module"];revision={"XRD":45,"FTIR":17,"DRS":18,"TGA":11,"MAGNETIC":3,"PL":12,"EMERSON":8,"BET":5,"XRF":4,"DATAEXTRACT":10,"ECHEM":1,"RAMAN":1}[module]
+    module=p["module"];revision={"XRD":45,"FTIR":17,"DRS":18,"TGA":11,"MAGNETIC":3,"PL":12,"EMERSON":8,"BET":5,"XRF":4,"DATAEXTRACT":10,"ECHEM":1,"RAMAN":2}[module]
     report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/f"last-{module.lower()}-export-diagnostic.txt"
     report=[f"PlotBench Connect 2.2 beta | {module} r{revision}","No sample names or scientific data included.",datetime.datetime.now(datetime.timezone.utc).isoformat()]
     issues=set()
@@ -548,10 +566,10 @@ def export_xrd(p, session=None):
                     except Exception:k=i
                     r,g,b=(int(c["color"][n:n+2],16) for n in (1,3,5))
                     safe(f"layer.plot{k}.color=color({r},{g},{b});","Curve color "+str(i))
-                    safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -w "+str(round(500*max(.1,min(20,c.get("width",f["lineWidth"]) if module=="ECHEM" else f["lineWidth"]))))+"; set rr -pf 0;}","Curve width "+str(i))
+                    safe("{range rr=["+gn+"]1!"+str(k)+"; set rr -w "+str(round(500*max(.1,min(20,c.get("width",f["lineWidth"]) if module in ("ECHEM","RAMAN") else f["lineWidth"]))))+"; set rr -pf 0;}","Curve width "+str(i))
                     if c.get("role") not in ("fit","boundary"):entries.append((k,c["label"]))
                     del plot
-                if module!="ECHEM" and len(traces)>1 and not (module=="DRS" and p.get("graphKind")=="tauc") and not any(c.get("role")=="fit" or c.get("dash") or c.get("scatter") for _,c in traces):
+                if module not in ("ECHEM","RAMAN") and len(traces)>1 and not (module=="DRS" and p.get("graphKind")=="tauc") and not any(c.get("role")=="fit" or c.get("dash") or c.get("scatter") for _,c in traces):
                     if safe(f"layer -g 1 {len(traces)};","Group spectra"):
                         safe("{range rr=["+gn+"]1!1; set rr -gm 1;}","Independent group edit mode")
                         safe("layer.plot=1; set %C -gm 1;","Independent group fallback")
@@ -568,7 +586,9 @@ def export_xrd(p, session=None):
                 if not f["legend"] or p.get("legendPosition")=="hidden" or p.get("legendMode","standard")!="standard":entries=[]
                 geom=xrd_page_geometry(f.get("aspectRatio",f["displayRatio"]),f["font"],[s for _,s in entries],f["title"],ax)
                 right_legend=p.get("legendPosition")=="right" and bool(entries)
-                if right_legend:
+                if module=="RAMAN":
+                    geom=raman_page_geometry(f.get("aspectRatio",f["displayRatio"]),f["font"],[s for _,s in entries],f["title"],ax,right_legend)
+                elif right_legend:
                     side=max(.9,(geom["font"]*3+12)/28.35)
                     legend_width=(max(len(s) for _,s in entries)*.7*geom["legendfont"]+55)/28.35
                     legend_height=(len(entries)*1.35*geom["legendfont"]+10)/28.35
@@ -582,13 +602,15 @@ def export_xrd(p, session=None):
                         safe(f"layer.{key}.type=2;","Logarithmic "+key+" axis")
                     method(a["min"],a["max"],a["step"] or None)
                     if key=="x" and f.get("reverse",False):safe("layer.x.reverse=1;","Reverse wavenumber axis")
-                    for prop,v in (("showAxes",3 if a["line"] else 0),("showLabels",int(a["numbers"])),("ticks",5 if a["marks"] else 0),("label.pt",geom["font"]),("thickness",2)):
+                    for prop,v in (("showAxes",3 if a["line"] else 0),("showLabels",int(a["numbers"])),("ticks",5 if a["marks"] else 0),("label.pt",geom["font"]),("thickness",1.5 if module=="RAMAN" else 2)):
                         safe(f"layer.{key}.{prop}={v:g};",key+" "+prop)
                     try:gl.set_int(key+".showgrids",int(f["grid"]))
                     except Exception as e:failed(key+" grid",e)
                 safe("page.kar=0; page.updatetoprinter=0;","Disable printer sizing")
                 safe(f"page.width=round(page.resx*{geom['page_w']/2.54:.12g}); page.height=round(page.resy*{geom['page_h']/2.54:.12g});","Page dimensions")
                 safe(f"layer.unit=1; layer.left={geom['left']:.8g}; layer.top={geom['top']:.8g}; layer.width={geom['layer_w']:.8g}; layer.height={geom['layer_h']:.8g};","Frame dimensions")
+                if module=="RAMAN":
+                    safe("layer.x.showgrids=0; layer.y.showgrids=0;","Clean Raman frame")
                 safe("page.kar=1;","Lock page aspect")
                 for key,obj in (("x","xb"),("y","yl")):
                     try:
@@ -734,7 +756,7 @@ def main():
         msg=read_message()
         if msg.get("type")=="ping":
             ready=importlib.util.find_spec("originpro") is not None
-            respond(ready,"PlotBench Connect 2.7 beta / Raman r1 / EChem r1 / XPS r29 / XRD r45 / FTIR r17 / DRS r18 / TGA r10; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
+            respond(ready,"PlotBench Connect 2.7.2 beta / Raman r2 / EChem r1 / XPS r29 / XRD r45 / FTIR r17 / DRS r18 / TGA r10; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
         elif msg.get("type")=="export":
             payload=msg["payload"]
             validated=validate_batch(payload) if isinstance(payload,dict) and "graphs" in payload else validate(payload)

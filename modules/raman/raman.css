@@ -115,3 +115,13 @@ body[data-pb-module=raman] .subTargets span{overflow-wrap:anywhere;min-width:0}
 @media(max-width:800px){body[data-pb-module=raman] #comparisonGrid:not(.subBelow){grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 8px 1fr;height:720px}body[data-pb-module=raman] #subSplit{cursor:row-resize}}
 
 body[data-pb-module=raman] #graphRow[hidden]{display:none!important}@media(max-width:800px){body[data-pb-module=raman] #comparisonGrid:not(.subBelow){grid-template-rows:minmax(0,var(--subRatio,50%)) 8px minmax(0,1fr)}}
+body[data-pb-module=raman] button.ramanHelp{display:inline-grid;place-items:center;vertical-align:middle;border:1px solid var(--pb-border);border-radius:50%;background:var(--pb-panel);color:var(--pb-ink);font-weight:650;font-size:.73rem;line-height:1;width:1.2rem;height:1.2rem;min-height:0;min-width:0;padding:0;margin:0 .2rem;flex:none;cursor:help}
+body[data-pb-module=raman] button.ramanHelp:hover{color:var(--pb-accent);border-color:var(--pb-accent)}
+body[data-pb-module=raman] .helpLabelText{display:inline-flex;align-items:center;flex-wrap:wrap;gap:.12rem;min-width:0}
+body[data-pb-module=raman] #ramanHelpDialog{width:min(560px,calc(100vw - 24px));max-height:85dvh;overflow:auto;padding:1.1rem;line-height:1.55}
+body[data-pb-module=raman] #ramanHelpDialog .ramanHelpHeading{display:flex;justify-content:space-between;align-items:flex-start;gap:.75rem}
+body[data-pb-module=raman] #ramanHelpDialog h2{margin:0;font-size:1.15rem}
+body[data-pb-module=raman] #ramanHelpDialog h3{margin:.85rem 0 .3rem;font-size:.94rem}
+body[data-pb-module=raman] #ramanHelpFormula{padding:.75rem;background:var(--pb-control);border:1px solid var(--pb-border);border-radius:.4rem;font-size:.93rem;white-space:pre-wrap;overflow-wrap:anywhere}
+body[data-pb-module=raman] #ramanHelpDialog p{font-size:.9rem;margin:.5rem 0}
+@media(max-width:800px){body[data-pb-module=raman] button.ramanHelp{width:1.65rem;height:1.65rem}}

@@ -422,7 +422,7 @@ def export_xps(p):
 
 def validate(p):
     if isinstance(p,dict) and p.get('schema')=='plotbench.graph.v1' and p.get('module')=='XPS': return validate_xps(p)
-    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module") not in ("XRD","FTIR","DRS","TGA","MAGNETIC","PL","EMERSON","BET","XRF","DATAEXTRACT","ECHEM"): raise ValueError("Unsupported graph schema")
+    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module") not in ("XRD","FTIR","DRS","TGA","MAGNETIC","PL","EMERSON","BET","XRF","DATAEXTRACT","ECHEM","RAMAN"): raise ValueError("Unsupported graph schema")
     if p.get("layout") not in {"manual","auto","overlay","focus"}: raise ValueError("Unsupported plot layout")
     curves=p["curves"]
     if not isinstance(curves,list) or not 1<=len(curves)<=50: raise ValueError("Expected 1–50 curves")
@@ -492,7 +492,7 @@ def export_xrd(p, session=None):
     """XPS r26 page/label method adapted to editable diffraction curves."""
     import contextlib, gc, datetime
     from pathlib import Path
-    module=p["module"];revision={"XRD":45,"FTIR":17,"DRS":18,"TGA":11,"MAGNETIC":3,"PL":12,"EMERSON":8,"BET":5,"XRF":4,"DATAEXTRACT":10,"ECHEM":1}[module]
+    module=p["module"];revision={"XRD":45,"FTIR":17,"DRS":18,"TGA":11,"MAGNETIC":3,"PL":12,"EMERSON":8,"BET":5,"XRF":4,"DATAEXTRACT":10,"ECHEM":1,"RAMAN":1}[module]
     report_path=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"PlotBenchConnect"/f"last-{module.lower()}-export-diagnostic.txt"
     report=[f"PlotBench Connect 2.2 beta | {module} r{revision}","No sample names or scientific data included.",datetime.datetime.now(datetime.timezone.utc).isoformat()]
     issues=set()
@@ -638,7 +638,7 @@ def export_xrd(p, session=None):
     return f"{module} r{revision}: {len(traces)} editable curves and worksheets; {len(issues)} diagnostic warnings. Peak and reference annotations not exported."
 
 def validate_batch(p):
-    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module") not in ("DRS","TGA","MAGNETIC","PL","EMERSON","BET","XRF","DATAEXTRACT","ECHEM"):
+    if not isinstance(p,dict) or p.get("schema")!="plotbench.graph.v1" or p.get("module") not in ("DRS","TGA","MAGNETIC","PL","EMERSON","BET","XRF","DATAEXTRACT","ECHEM","RAMAN"):
         raise ValueError("Invalid batch")
     graphs=p.get("graphs")
     if not isinstance(graphs,list) or len(graphs)>12 or not (graphs or p.get("tables")):raise ValueError("Expected up to 12 graph packages or data tables")
@@ -734,7 +734,7 @@ def main():
         msg=read_message()
         if msg.get("type")=="ping":
             ready=importlib.util.find_spec("originpro") is not None
-            respond(ready,"PlotBench Connect 2.6 beta / EChem r1 / XPS r29 / XRD r45 / FTIR r17 / DRS r18 / TGA r10; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
+            respond(ready,"PlotBench Connect 2.7 beta / Raman r1 / EChem r1 / XPS r29 / XRD r45 / FTIR r17 / DRS r18 / TGA r10; native connector available; originpro package "+("found. Origin license/automation is verified on export." if ready else "missing."))
         elif msg.get("type")=="export":
             payload=msg["payload"]
             validated=validate_batch(payload) if isinstance(payload,dict) and "graphs" in payload else validate(payload)

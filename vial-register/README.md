@@ -1,5 +1,7 @@
 # Vial Register
 
+Standalone page, not listed on the PlotBench launcher.
+
 Matches the running number on a small vial label (SM-001, SM-002, …) to the full sample name.
 
 - This folder is public and holds only the program. Entries are saved as `samples.csv` in a separate **private** repository, through the GitHub API. Every save is a commit there.

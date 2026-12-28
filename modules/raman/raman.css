@@ -59,3 +59,13 @@ body[data-pb-module=raman] .manageList{max-height:50vh;overflow:auto;border:1px 
 body[data-pb-module=raman] .manageRow{display:flex;align-items:center;gap:.45rem;padding:.4rem;border-bottom:1px solid var(--pb-border)}
 body[data-pb-module=raman] .manageRow span{overflow-wrap:anywhere}
 @media(max-width:800px){body[data-pb-module=raman] .sample button.name{min-height:40px}}
+
+body[data-pb-module=raman] .sampleImageCard{margin-top:.7rem;background:var(--pb-panel);padding:.55rem}
+body[data-pb-module=raman] .sampleImageCard summary{font-weight:650;font-size:.94rem}
+body[data-pb-module=raman] .imageEmpty{display:grid;place-items:center;min-height:110px;text-align:center;padding:.7rem;border:1px dashed var(--pb-border);border-radius:.35rem;color:var(--pb-muted);font-size:.85rem}
+body[data-pb-module=raman] .imagePreview{display:block;width:100%;padding:0;overflow:hidden;background:var(--pb-panel);cursor:zoom-in}
+body[data-pb-module=raman] .imagePreview img{display:block;width:100%;max-height:230px;object-fit:contain}
+body[data-pb-module=raman] .imageSampleName,body[data-pb-module=raman] .imageFileName{overflow-wrap:anywhere}
+body[data-pb-module=raman] .largeSampleImage{display:block;max-width:100%;max-height:70vh;object-fit:contain;margin:auto}
+body[data-pb-module=raman] .sampleImageMark{font-size:.9rem;color:var(--pb-accent);flex:none}
+body[data-pb-module=raman] .sampleInfo{font-size:.78rem;color:var(--pb-muted);padding:.25rem}

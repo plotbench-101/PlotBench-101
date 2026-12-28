@@ -113,3 +113,5 @@ body[data-pb-module=raman] .subTargets{max-height:12rem;overflow:auto;border:1px
 body[data-pb-module=raman] #panel .subTargets label{justify-content:flex-start;align-items:center;margin:.15rem 0;gap:.4rem;font-size:.84rem}
 body[data-pb-module=raman] .subTargets span{overflow-wrap:anywhere;min-width:0}
 @media(max-width:800px){body[data-pb-module=raman] #comparisonGrid:not(.subBelow){grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 8px 1fr;height:720px}body[data-pb-module=raman] #subSplit{cursor:row-resize}}
+
+body[data-pb-module=raman] #graphRow[hidden]{display:none!important}@media(max-width:800px){body[data-pb-module=raman] #comparisonGrid:not(.subBelow){grid-template-rows:minmax(0,var(--subRatio,50%)) 8px minmax(0,1fr)}}

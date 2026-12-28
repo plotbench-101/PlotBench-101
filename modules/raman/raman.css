@@ -99,3 +99,17 @@ body[data-pb-module=raman] .launcherConfirm .leaveDanger{color:#b24848;border-co
 @media(max-width:1100px){body[data-pb-module=raman] .quickGroups{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:800px){body[data-pb-module=raman] .quickGroups{grid-template-columns:1fr}body[data-pb-module=raman] #graphRow{display:block}body[data-pb-module=raman] #legendPane{max-height:10rem!important}}
 @media print{body[data-pb-module=raman] .quickLayout,body[data-pb-module=raman] .quickGroups{display:none!important}}
+
+body[data-pb-module=raman] #subCompare{margin:.5rem 0;border:1px solid var(--pb-border);border-radius:.35rem;background:var(--pb-panel);padding:.35rem}
+body[data-pb-module=raman] #subCompare[hidden],body[data-pb-module=raman] #subSplit[hidden]{display:none}
+body[data-pb-module=raman] .subHeading{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.35rem;padding:.3rem .5rem;font-size:.88rem}
+body[data-pb-module=raman] .subHeading span{color:var(--pb-muted);font-size:.77rem}
+body[data-pb-module=raman] #comparisonGrid{display:grid;grid-template-columns:minmax(0,var(--subRatio,50%)) 8px minmax(0,1fr);height:420px;min-height:260px;resize:vertical;overflow:auto}
+body[data-pb-module=raman] #comparisonGrid.subBelow{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,var(--subRatio,50%)) 8px minmax(0,1fr);height:720px}
+body[data-pb-module=raman] #subOriginal,body[data-pb-module=raman] #subDifference{min-width:0;min-height:0;overflow:hidden}
+body[data-pb-module=raman] #subSplit{background:var(--pb-border);cursor:col-resize;touch-action:none;border-radius:4px}
+body[data-pb-module=raman] #comparisonGrid.subBelow #subSplit{cursor:row-resize}
+body[data-pb-module=raman] .subTargets{max-height:12rem;overflow:auto;border:1px solid var(--pb-border);border-radius:.35rem;padding:.3rem}
+body[data-pb-module=raman] #panel .subTargets label{justify-content:flex-start;align-items:center;margin:.15rem 0;gap:.4rem;font-size:.84rem}
+body[data-pb-module=raman] .subTargets span{overflow-wrap:anywhere;min-width:0}
+@media(max-width:800px){body[data-pb-module=raman] #comparisonGrid:not(.subBelow){grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 8px 1fr;height:720px}body[data-pb-module=raman] #subSplit{cursor:row-resize}}

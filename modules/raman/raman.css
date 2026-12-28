@@ -133,3 +133,5 @@ body[data-pb-module=raman] #panel label:has(>input[type=checkbox]){justify-conte
 body[data-pb-module=raman] #panel label select{min-width:0}
 body[data-pb-module=raman] .tabs{flex-wrap:nowrap}
 body[data-pb-module=raman] .tabs button{font-size:.82rem;padding:.4rem .1rem;min-width:0;white-space:nowrap}
+
+body[data-pb-module=raman] .wipList{max-height:55vh;overflow:auto;display:grid;gap:.45rem}body[data-pb-module=raman] .wipRow{padding:.6rem;border:1px solid var(--pb-border);border-radius:.4rem}body[data-pb-module=raman] .wipRow label{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin:.3rem 0}body[data-pb-module=raman] .wipRow select{max-width:100%;min-width:0}body[data-pb-module=raman] .wipPreview{display:block;max-width:100%;max-height:220px;object-fit:contain;margin:.4rem auto}

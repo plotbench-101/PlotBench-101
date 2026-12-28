@@ -220,7 +220,64 @@ function renderResults(){if($('mapplot'))Plotly.purge('mapplot');if(!results.len
 function modal(h){$('modalBody').innerHTML=h;if(!$('modal').open)$('modal').showModal();}$('closeModal').onclick=()=>$('modal').close();
 function csv(rows){let keys=[...new Set(rows.flatMap(Object.keys))],q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';return [keys.map(q).join(','),...rows.map(r=>keys.map(k=>q(r[k])).join(','))].join('\n');}
 function spectraRows(){const o=displayOptions();return samples.flatMap(s=>{const n=o.norm==='none'?null:normalizeCurve(s.x,s.y,o);return s.x.map((x,i)=>({Sample:s.name,'Raman shift cm⁻¹':x,Raw:s.raw[i],Processed:s.y[i],...(n?{['Normalized ('+o.norm+')']:n.ok?n.y[i]:''}:{})}));});}
-$('export').onclick=()=>{modal('<h3>Export Raman data</h3><div class="actions"><button id="png">Graph PNG</button><button id="svg">Graph SVG</button><button id="dataCSV">Spectra CSV / Origin import</button><button id="resultCSV">Results CSV</button><button id="excel">Excel workbook</button><button id="report">Print / Save PDF</button><button id="word">Word-compatible report</button></div><p>OriginPro direct connector is not wired in this preview; import the spectra CSV into Origin instead.</p>');$('png').onclick=()=>downloadFigure('png');$('svg').onclick=()=>downloadFigure('svg');$('dataCSV').onclick=()=>download('raman-spectra.csv',csv(spectraRows()),'text/csv');$('resultCSV').onclick=()=>download('raman-results.csv',csv(results),'text/csv');$('excel').onclick=()=>{if(!window.XLSX){status('Excel library unavailable');return;}let w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(spectraRows()),'Spectra');XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(results),'Results');XLSX.writeFile(w,'raman-analysis.xlsx');};$('report').onclick=()=>{$('modal').close();window.print();};$('word').onclick=async()=>{let img=await figureImage({format:'png',scale:1});download('raman-report.doc','<html><body><h1>Raman analysis</h1><p>PlotBench · Test preview</p><img width="650" src="'+img+'">'+$('results').innerHTML+'</body></html>','application/msword');};};
+
+let ramanOriginBusy=false;
+function ramanOriginPayload(){
+ const B=window.PBOriginModule;if(!B)throw Error('Origin export library not loaded. Refresh the page.');
+ const graphs=[],tables=[],warnings=[],visible=samples.filter(s=>s.visible),mode=$('layout').value;
+ const clean=(x,y)=>B.pairs(x,y),curve=(name,color,x,y,rawX=x,rawY=y,procX=x,procY=y,extra={})=>B.curve(name,color,clean(x,y),clean(rawX,rawY),clean(procX,procY),extra);
+ function makeGraph(title,cs,p,axisSuffix='',legendMode='standard'){
+  if(!cs.length)return;const f=p?._fullLayout,k=axisSuffix,ax=f?.['xaxis'+k],ay=f?.['yaxis'+k],bounds=ax?.range&&ay?.range?[...ax.range,...ay.range].map(Number):null;
+  const g=B.graph('RAMAN',title,cs,ax?.title?.text||$('xtitle').value,ay?.title?.text||$('ytitle').value,{bounds,ratio:ax?._length&&ay?._length?ax._length/ay._length:1.6,font:num('font'),line:num('width'),legend:legendMode!=='hidden',xStep:ax?.dtick&&typeof ax.dtick==='number'?ax.dtick:0,yStep:ay?.dtick&&typeof ay.dtick==='number'?ay.dtick:0});
+  if(!g)return;g.exportRevision=1;g.legendMode=legendMode;g.axes.x.numbers=ax?.showticklabels!==false;g.axes.y.numbers=ay?.showticklabels!==false;g.legendPosition='right';graphs.push(g);return g;
+ }
+ if(subtraction.shown){
+  if(!subtraction.curves.length)throw Error('Run subtraction first.');
+  const ref=samples.find(s=>s.id===subtraction.reference);
+  const before=subtraction.curves.map(c=>{let s=samples.find(q=>q.id===c.id);return curve(c.name,c.color,c.x,c.original,s?.x||c.x,s?.raw||c.original,s?.x||c.x,s?.y||c.original);});
+  if(ref)before.push(curve('Scaled reference: '+ref.name,'#777777',ref.x,sourceData(ref,subtraction.source).map(v=>v*subtraction.factor),ref.x,ref.raw,ref.x,ref.y,{dash:'dash'}));
+  makeGraph('Raman before subtraction',before,$('subOriginal'));
+  makeGraph('Raman after subtraction',subtraction.curves.map(c=>curve(c.name+' − reference',c.color,c.x,c.y)),$('subDifference'));
+  tables.push(B.table('Raman subtraction details',['Target','Reference','Factor','Data source','Raman shift (cm⁻¹)','Target intensity','Scaled reference','Difference'],subtraction.curves.flatMap(c=>c.x.map((x,i)=>[c.name,c.ref,subtraction.factor,subtraction.source,x,c.original[i],c.reference[i],c.y[i]]))));
+ }else if(visible.length){
+  const p=$('plot'),cs=displayCurves(visible,mode,displayOptions(),null),legend=$('legend').value,legendMode=legend==='box'?'standard':legend==='none'?'hidden':legend;
+  const all=cs.map(c=>curve(c.s.name,c.s.color,c.x,c.y,c.s.x,c.s.raw,c.s.x,c.s.y,{dash:c.s.style||'solid'}));
+  if(mode==='heatmap'){
+   tables.push(B.table('Raman heatmap source',['Sample','Raman shift (cm⁻¹)','Raw','Processed','Displayed'],cs.flatMap(c=>c.s.x.map((x,i)=>[c.s.name,x,c.s.raw[i],c.s.y[i],c.y[i]]))));
+   warnings.push('Heatmap exported as numerical worksheet and editable line spectra, not a native Origin heatmap.');
+   makeGraph('Raman heatmap spectra',all,null);
+  }else if(mode==='panels'){
+   if(all.length>12)throw Error('Origin supports up to 12 graph pages in one export; reduce visible samples.');
+   all.forEach((c,i)=>makeGraph(c.name,[c],p,i?String(i+1):'',legend==='none'?'hidden':'standard'));
+   warnings.push('Aligned panels export as individual editable graph pages.');
+  }else{
+   const g=makeGraph('Raman spectra',all,p,'',legendMode);
+   if(g){g.layout=mode==='stacked'?'manual':mode==='auto'?'auto':mode==='focus'?'focus':'overlay';
+   if(['left','right','above'].includes(legendMode)){
+    const anns=(p.layout?.annotations||[]).filter(a=>!a.showarrow&&a.xref==='x'&&a.yref==='y');
+    g.annotations=anns.slice(0,50).filter(a=>Number.isFinite(a.x)&&Number.isFinite(a.y)).map(a=>({kind:'text',text:String(a.text).replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'"),x:a.x,y:a.y,color:/^#[0-9a-f]{6}$/i.test(a.font?.color)?a.font.color:'#557EBD',font:Math.max(6,Math.min(36,Number(a.font?.size)||12))}));
+   }}
+   if(mode==='waterfall')warnings.push('Waterfall offsets are preserved; fills are exported as lines.');
+   if(mode==='focus')warnings.push('Focus dimming is not reproduced in Origin.');
+  }
+  if($('peakLabels').checked)warnings.push('Automatic peak annotations are not included in the editable graph.');
+  if(overlays.length)warnings.push('Fit/reference overlay graphics are not included; numerical analysis results are exported below.');
+ }
+ if(results.length){let keys=[...new Set(results.flatMap(Object.keys))];tables.push(B.table('Raman analysis results',keys,results.map(r=>keys.map(k=>r[k]??null))));}
+ if(!graphs.length&&!tables.length)throw Error('Load spectra or calculate results first.');
+ return {schema:'plotbench.graph.v1',module:'RAMAN',exportRevision:1,graphs,tables,warnings};
+}
+function openRamanOrigin(){
+ if(ramanOriginBusy){status('Origin export already running. Check the connector.');return;}
+ try{const payload=ramanOriginPayload();
+ modal('<h3>Export editable Raman data to Origin</h3><p>'+payload.graphs.length+' graph page(s) · '+payload.tables.length+' additional worksheets. Raw, processed and displayed values remain editable.</p><p>Windows · Origin 2021 or newer · PlotBench Connect 2.7 beta / Raman r1 required. Data stays on this computer.</p><p><a href="'+PBLocalOrigin.download+'" target="_blank" rel="noopener">Download portable connector (.exe)</a> · <a href="../../connect/reviewer.html" target="_blank" rel="noopener">Setup guide</a></p><p>'+esc(payload.warnings.join(' '))+'</p><div class="actions"><button id="ramanOriginCheck">Check connection</button><button id="ramanOriginSend">Send to Origin</button><button id="ramanOriginPackage">Download graph package</button></div><p>Origin will ask whether to use the current project or start a separate instance. No project is cleared or saved automatically.</p><p id="ramanOriginStatus" role="status">Open the updated companion first.</p>');
+ const out=$('ramanOriginStatus'),buttons=[$('ramanOriginCheck'),$('ramanOriginSend')];const run=async send=>{if(ramanOriginBusy)return;ramanOriginBusy=true;buttons.forEach(b=>b.disabled=true);out.textContent=send?'Connecting and awaiting local approval…':'Checking connector…';try{if(send){const r=await PBLocalOrigin.send(payload);out.textContent=r.message||'Export completed.';}else{await PBLocalOrigin.connect(1,'RAMAN');out.textContent='Connector ready · Raman r1.';}}catch(e){out.textContent=e.message+' — check Origin before retrying.';}finally{ramanOriginBusy=false;buttons.forEach(b=>b.disabled=false);}};
+ $('ramanOriginCheck').onclick=()=>run(false);$('ramanOriginSend').onclick=()=>run(true);$('ramanOriginPackage').onclick=()=>download('Raman.pbplot',JSON.stringify(payload),'application/json');
+ }catch(e){status(e.message);}
+}
+$('ramanOrigin').onclick=openRamanOrigin;
+
+$('export').onclick=()=>{modal('<h3>Export Raman data</h3><div class="actions"><button id="originFromMenu">Export to Origin</button><button id="png">Graph PNG</button><button id="svg">Graph SVG</button><button id="dataCSV">Spectra CSV / Origin import</button><button id="resultCSV">Results CSV</button><button id="excel">Excel workbook</button><button id="report">Print / Save PDF</button><button id="word">Word-compatible report</button></div><p>Editable Origin export requires PlotBench Connect 2.7 beta.</p>');$('originFromMenu').onclick=openRamanOrigin;$('png').onclick=()=>downloadFigure('png');$('svg').onclick=()=>downloadFigure('svg');$('dataCSV').onclick=()=>download('raman-spectra.csv',csv(spectraRows()),'text/csv');$('resultCSV').onclick=()=>download('raman-results.csv',csv(results),'text/csv');$('excel').onclick=()=>{if(!window.XLSX){status('Excel library unavailable');return;}let w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(spectraRows()),'Spectra');XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(results),'Results');XLSX.writeFile(w,'raman-analysis.xlsx');};$('report').onclick=()=>{$('modal').close();window.print();};$('word').onclick=async()=>{let img=await figureImage({format:'png',scale:1});download('raman-report.doc','<html><body><h1>Raman analysis</h1><p>PlotBench · Test preview</p><img width="650" src="'+img+'">'+$('results').innerHTML+'</body></html>','application/msword');};};
 const launcher=document.querySelector('header .pbBrand');
 if(launcher)launcher.addEventListener('click',e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0||!samples.length)return;e.preventDefault();const url=launcher.href;modal('<div class="leaveHeading"><span class="leaveMark">!</span><div><h3>Return to launcher?</h3><div>Keep your current analysis open or leave this workspace.</div></div></div><p class="leaveNote">Returning in this tab discards loaded datasets, plot settings and analysis results. Your original files are safe.</p><button id="leaveNew" class="leavePrimary">Open launcher in new tab ↗</button><div class="leaveActions"><button id="leaveStay">Stay here</button><button id="leaveDiscard" class="leaveDanger">Discard and return</button></div>');$('modal').classList.add('launcherConfirm');$('closeModal').hidden=true;$('leaveNew').onclick=()=>{window.open(url,'_blank','noopener');$('modal').close();};$('leaveStay').onclick=()=>$('modal').close();$('leaveDiscard').onclick=()=>location.assign(url);$('leaveNew').focus();});
 $('modal').addEventListener('close',()=>{$('modal').classList.remove('launcherConfirm');$('closeModal').hidden=false;});

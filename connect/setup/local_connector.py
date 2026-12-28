@@ -59,7 +59,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.permitted() or self.path!="/status":
             self.reply(403,{"ok":False});return
-        self.reply(200,{"ok":True,"version":"2.7.1-beta","instance":INSTANCE,"ramanExportRevision":1,"echemExportRevision":1,"xpsExportRevision":29,"xrdExportRevision":45,"ftirExportRevision":17,"drsExportRevision":18,"tgaExportRevision":11,"magneticExportRevision":3,"plExportRevision":12,"emersonExportRevision":8,"betExportRevision":5,"xrfExportRevision":4,"dataextractExportRevision":10,"modules":["XRD","XPS","FTIR","DRS","TGA","MAGNETIC","PL","EMERSON","BET","XRF","DATAEXTRACT","ECHEM","RAMAN"],"service":"PlotBench Connect"})
+        self.reply(200,{"ok":True,"version":"2.7.2-beta","instance":INSTANCE,"ramanExportRevision":2,"echemExportRevision":1,"xpsExportRevision":29,"xrdExportRevision":45,"ftirExportRevision":17,"drsExportRevision":18,"tgaExportRevision":11,"magneticExportRevision":3,"plExportRevision":12,"emersonExportRevision":8,"betExportRevision":5,"xrfExportRevision":4,"dataextractExportRevision":10,"modules":["XRD","XPS","FTIR","DRS","TGA","MAGNETIC","PL","EMERSON","BET","XRF","DATAEXTRACT","ECHEM","RAMAN"],"service":"PlotBench Connect"})
     def do_POST(self):
         if not self.permitted() or self.headers.get("X-PlotBench-Request")!="1":
             self.reply(403,{"ok":False,"message":"Untrusted request."});return
@@ -98,7 +98,7 @@ def main():
     except tk.TclError:pass
     frame=ttk.Frame(app,padding=24);frame.pack(fill="both",expand=True)
     ttk.Label(frame,text="PlotBench Connect",font=("Segoe UI",22,"bold")).pack(anchor="w")
-    ttk.Label(frame,text="Local Origin integration · 2.7.1 beta / Raman r1 / EChem r1 / XPS r29 / XRD r45 / FTIR r17 / DRS r18 / TGA r11 + all analysis modules").pack(anchor="w")
+    ttk.Label(frame,text="Local Origin integration · 2.7.2 beta / Raman r2 / EChem r1 / XPS r29 / XRD r45 / FTIR r17 / DRS r18 / TGA r11 + all analysis modules").pack(anchor="w")
     status=tk.StringVar(value="Starting local connection…")
     ttk.Label(frame,textvariable=status,wraplength=480).pack(anchor="w",pady=16)
     ttk.Label(frame,text="Keep this window open while exporting. Only the official PlotBench website is permitted; you can choose to approve exports once per session. Closing this window disconnects the browser.",wraplength=480).pack(anchor="w")

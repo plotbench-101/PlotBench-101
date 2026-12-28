@@ -40,5 +40,19 @@ function matchImage(sp,images){
  if(related.length)return {id:related[0].im.id,reason:'Related sample name · preceding image (check)'};
  return null;
 }
-root.PBWitec={parse,imageData,matchImage};
+function siliconFit(sp,target=520.7){
+ if(!Number.isFinite(target)||target<500||target>540)return null;
+ const p=sp.x.map((x,i)=>[x,sp.y[i]]).filter(v=>v[0]>=target-20&&v[0]<=target+20&&v.every(Number.isFinite)).sort((a,b)=>a[0]-b[0]);if(p.length<10)return null;
+ const left=p.slice(0,3),right=p.slice(-3),avg=(a,k)=>a.reduce((n,v)=>n+v[k],0)/a.length,x0=avg(left,0),x1=avg(right,0),y0=avg(left,1),y1=avg(right,1),z=p.map(([x,y])=>y-y0-(y1-y0)*(x-x0)/(x1-x0));
+ let j=z.indexOf(Math.max(...z));if(j<2||j>=p.length-2||z[j]<=0)return null;
+ const noise=Math.max(1e-12,...z.slice(0,3).map(Math.abs),...z.slice(-3).map(Math.abs));if(z[j]<10*noise)return null;
+ let l=j,r=j;while(l>0&&z[l]>z[j]/2)l--;while(r<z.length-1&&z[r]>z[j]/2)r++;if(l===0||r===z.length-1)return null;const width=p[r][0]-p[l][0];if(width<1||width>20)return null;
+ // Fit a local quadratic through the three points around the peak, on the actual nonuniform axis.
+ const a=p[j-1][0]-p[j][0],b=p[j+1][0]-p[j][0],u=(z[j-1]-z[j])/a,v=(z[j+1]-z[j])/b,A=(v-u)/(b-a),B=u-A*a,dx=-B/(2*A);
+ if(!(A<0)||!Number.isFinite(dx)||dx<a||dx>b)return null;
+ const center=p[j][0]+dx,shift=target-center;if(Math.abs(shift)>12)return null;
+ return {reference:sp.name,referenceId:sp.id,center,target,shift,width,method:'Local quadratic peak fit after endpoint baseline subtraction'};
+}
+function siliconReference(sp){return /^(?:si(?:o2)?|silicon)(?:[\s_-]*(?:ref(?:erence)?))?(?:--spectrum--|$)/i.test(sp.name);}
+root.PBWitec={parse,imageData,matchImage,siliconFit,siliconReference};
 })(typeof window==='undefined'?globalThis:window);

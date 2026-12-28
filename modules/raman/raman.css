@@ -125,3 +125,11 @@ body[data-pb-module=raman] #ramanHelpDialog h3{margin:.85rem 0 .3rem;font-size:.
 body[data-pb-module=raman] #ramanHelpFormula{padding:.75rem;background:var(--pb-control);border:1px solid var(--pb-border);border-radius:.4rem;font-size:.93rem;white-space:pre-wrap;overflow-wrap:anywhere}
 body[data-pb-module=raman] #ramanHelpDialog p{font-size:.9rem;margin:.5rem 0}
 @media(max-width:800px){body[data-pb-module=raman] button.ramanHelp{width:1.65rem;height:1.65rem}}
+
+/* Revision 11 */
+body[data-pb-module=raman] .scaleGroup label{align-items:center;gap:.4rem}
+body[data-pb-module=raman] .scaleGroup label[hidden]{display:none}
+body[data-pb-module=raman] #panel label:has(>input[type=checkbox]){justify-content:flex-start}
+body[data-pb-module=raman] #panel label select{min-width:0}
+body[data-pb-module=raman] .tabs{flex-wrap:nowrap}
+body[data-pb-module=raman] .tabs button{font-size:.82rem;padding:.4rem .1rem;min-width:0;white-space:nowrap}

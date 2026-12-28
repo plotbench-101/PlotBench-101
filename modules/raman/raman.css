@@ -23,3 +23,30 @@ body[data-pb-module=raman] .scaleGroup label{display:flex;justify-content:space-
 body[data-pb-module=raman] .scaleGroup input[type=number]{width:5.2rem}
 body[data-pb-module=raman] .scaleGroups{display:flex;flex-wrap:wrap;gap:.55rem;padding:.55rem 0}
 @media(max-width:800px){body[data-pb-module=raman] .uiScaleControl{margin-left:0}body[data-pb-module=raman] .bar button,body[data-pb-module=raman] .tabs button{min-height:44px}body[data-pb-module=raman] .scaleGroup{flex-basis:100%}}
+
+/* FTIR-style workspace: bounded sample list, dedicated drag grip and side legend. */
+body[data-pb-module=raman] .tabs{gap:.3rem}
+body[data-pb-module=raman] .tabs button{flex:1 1 auto;padding:.4rem .3rem}
+body[data-pb-module=raman] .sampleList{border:1px solid var(--pb-border);border-radius:.35rem;max-height:24rem;overflow:auto;padding:.2rem}
+body[data-pb-module=raman] .sample{padding:.25rem .15rem;gap:.25rem;position:relative}
+body[data-pb-module=raman] .sample .grip{cursor:grab;touch-action:none;user-select:none;border:0;background:transparent;padding:.1rem .18rem;font-size:1.05rem}
+body[data-pb-module=raman] .sample.dragging{opacity:.55}
+body[data-pb-module=raman] .sample.dropBefore{box-shadow:inset 0 3px var(--pb-accent)}
+body[data-pb-module=raman] .sample.dropAfter{box-shadow:inset 0 -3px var(--pb-accent)}
+body[data-pb-module=raman] .sample .name{font-size:.92rem}
+body[data-pb-module=raman] .sample button[data-a]{padding:.18rem .25rem;font-size:.85rem}
+body[data-pb-module=raman] .sliderPair{display:flex;align-items:center;gap:.35rem;min-width:0;flex:0 1 58%}
+body[data-pb-module=raman] .sliderPair input[type=range]{width:100%;min-width:3rem;max-width:none!important;padding:0;accent-color:var(--pb-accent)}
+body[data-pb-module=raman] .sliderPair output{min-width:2.1rem;text-align:right;font-size:.85rem;font-variant-numeric:tabular-nums}
+body[data-pb-module=raman] .scaleGroup{background:var(--pb-panel);flex-basis:15rem}
+body[data-pb-module=raman] .scaleGroup label:has(input[type=checkbox]){justify-content:flex-start;gap:.4rem}
+body[data-pb-module=raman] .plotarea>details{background:var(--pb-panel)}
+body[data-pb-module=raman] #graphRow{display:flex;align-items:stretch;min-width:0;border:1px solid var(--pb-border);border-radius:.35rem;overflow:hidden;background:var(--pb-panel)}
+body[data-pb-module=raman] #graphColumn{flex:1 1 0;min-width:0;overflow:auto}
+body[data-pb-module=raman] #legendSplit{width:7px;flex:none}
+body[data-pb-module=raman] #legendPane{width:var(--raman-legend,15rem);flex:none;min-width:0;max-height:calc(100vh - 9rem);overflow:auto;padding:.4rem;background:var(--pb-panel)}
+body[data-pb-module=raman] #legendPane[hidden],body[data-pb-module=raman] #legendSplit[hidden]{display:none}
+body[data-pb-module=raman] .legendHeading{font-size:.9rem;font-weight:600;padding:.35rem;border-bottom:1px solid var(--pb-border)}
+body[data-pb-module=raman] #legendBox{display:flex;flex-direction:column;flex-wrap:nowrap;gap:.25rem;max-height:none;resize:none;padding:.25rem 0}
+body[data-pb-module=raman] #legendBox button{text-align:left;width:100%;white-space:nowrap;min-height:1.8rem}
+@media(max-width:800px){body[data-pb-module=raman] #graphRow{display:block}body[data-pb-module=raman] #legendSplit{display:none}body[data-pb-module=raman] #legendPane{width:100%;max-height:10rem}body[data-pb-module=raman] #legendBox{flex-direction:row;flex-wrap:wrap}body[data-pb-module=raman] #legendBox button{width:auto;max-width:100%}body[data-pb-module=raman] .sample .grip{min-width:38px;min-height:38px}}

@@ -30,5 +30,15 @@ function parse(buffer){
  return {spectra,images,warnings,version:scalar(project.Version),bytes};
 }
 function imageData(project,img){const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const ctx=c.getContext('2d'),im=ctx.createImageData(img.width,img.height);for(let i=0;i<im.data.length;i+=4){im.data[i]=project.bytes[img.offset+i];im.data[i+1]=project.bytes[img.offset+i+1];im.data[i+2]=project.bytes[img.offset+i+2];im.data[i+3]=255;}ctx.putImageData(im,0,0);return {name:img.name+'.png',data:c.toDataURL('image/png')};}
-root.PBWitec={parse,imageData};
+function matchImage(sp,images){
+ const key=name=>{const m=/^(.*?)--(?:Spectrum|Video Image)--(\d+)/i.exec(name);return m?{name:m[1].trim().toLowerCase(),n:Number(m[2])}:null;};
+ const q=key(sp.name);if(!q)return null;
+ const candidates=images.map(im=>({im,k:key(im.name)})).filter(v=>v.k&&v.k.n<q.n);
+ const exact=candidates.filter(v=>v.k.name===q.name).sort((a,b)=>b.k.n-a.k.n);
+ if(exact.length)return {id:exact[0].im.id,reason:'Same sample · nearest preceding image'};
+ const related=candidates.filter(v=>q.name.startsWith(v.k.name+'_')||q.name.startsWith(v.k.name+' ')).sort((a,b)=>b.k.name.length-a.k.name.length||b.k.n-a.k.n);
+ if(related.length)return {id:related[0].im.id,reason:'Related sample name · preceding image (check)'};
+ return null;
+}
+root.PBWitec={parse,imageData,matchImage};
 })(typeof window==='undefined'?globalThis:window);

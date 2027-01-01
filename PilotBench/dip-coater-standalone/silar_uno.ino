@@ -1,5 +1,5 @@
 /*
-  SILAR UNO 1.0 - dip coater controller for Arduino Uno + CNC shield V3 (replaces GRBL)
+  SILAR UNO 1.1 - dip coater controller for Arduino Uno + CNC shield V3 (replaces GRBL)
 
   The whole SILAR program is stored on the Arduino and runs without a computer.
   It understands the few GRBL commands that the PilotBench Dip Coater page uses, and it
@@ -60,7 +60,7 @@ uint16_t stopC = 0; uint8_t stopK = 0;                                // unfinis
 
 // realtime flags, set by the serial interrupt or the buttons
 volatile bool rtStatus, rtHold, rtResume, rtStop, rtJogCancel, rtPauseLift;
-bool pauseLift = false, takePause = false;
+bool pauseLift = false, takePause = false, soak = false;
 
 void stopNow();
 void report();
@@ -181,7 +181,8 @@ void ringLoad() {
 // ---------------------------------------------------------------- reports
 void report() {
   pc('<');
-  switch (state) { case IDLE: pf(F("Idle")); break; case RUN: pf(F("Run")); break; case JOG: pf(F("Jog")); break; case HOMING: pf(F("Home")); break; case ALARM: pf(F("Alarm")); break; case HOLD: pf(moving ? F("Hold:1") : F("Hold:0")); }
+  switch (state) { case IDLE: pf(F("Idle")); break; case RUN: pf(soak ? F("Idle") : F("Run")); break;   // GRBL also reports Idle during G4
+    case JOG: pf(F("Jog")); break; case HOMING: pf(F("Home")); break; case ALARM: pf(F("Alarm")); break; case HOLD: pf(moving ? F("Hold:1") : F("Hold:0")); }
   pf(F("|MPos:")); for (uint8_t i = 0; i < 3; i++) { if (i) pc(','); pfl(mpos(i)); }
   pf(F("|FS:0,0"));
   bool tx_ = trig(X), tz = trig(Z); if (tx_ || tz) { pf(F("|Pn:")); if (tx_) { pc('X'); pc('Y'); } if (tz) pc('Z'); }
@@ -190,7 +191,7 @@ void report() {
   pc('>'); nl();
 }
 void banner() {
-  nl(); pf(F("Grbl 1.1s ['$' for help] SILAR UNO 1.0")); nl();
+  nl(); pf(F("Grbl 1.1s ['$' for help] SILAR UNO 1.1")); nl();
   if (state == ALARM) { pf(F("[MSG:'$H'|'$X' to unlock]")); nl(); }
   if (stopC) { pf(F("[SILAR:UNFINISHED ")); pu(stopC); pc(','); pu(stopK); pc(']'); nl(); }
 }
@@ -332,7 +333,7 @@ uint8_t setSetting(int n, float v) {
 float modalF = 0;
 uint8_t gcode(char *s) {
   float v, f;
-  if (!strncmp(s, "G4", 2)) { if (!num(s, 'P', v) || v < 0 || v > 86400) return 2; state = RUN; if (waitMs(v * 1000)) state = IDLE; return 0; }
+  if (!strncmp(s, "G4", 2)) { if (!num(s, 'P', v) || v < 0 || v > 86400) return 2; state = RUN; soak = true; bool done = waitMs(v * 1000); soak = false; if (done) state = IDLE; return 0; }
   if (!strncmp(s, "G10", 3)) {
     if (!strstr(s, "L20")) return 20;
     const char *ax_ = "XYZ"; for (uint8_t i = 0; i < 3; i++) if (num(s + 3, ax_[i], v)) g54[i] = mpos(i) - v;
@@ -356,7 +357,7 @@ void command(char *s) {
   if (!*s) { answer(0); return; }
   if (!strcmp_P(s, PSTR("$$"))) { dump(); answer(0); return; }
   if (!strcmp_P(s, PSTR("$#"))) { pf(F("[G54:")); for (uint8_t i = 0; i < 3; i++) { if (i) pc(','); pfl(g54[i]); } pc(']'); nl(); answer(0); return; }
-  if (!strcmp_P(s, PSTR("$I"))) { pf(F("[VER:SILAR UNO 1.0]")); nl(); if (stopC && !running) { pf(F("[SILAR:UNFINISHED ")); pu(stopC); pc(','); pu(stopK); pc(']'); nl(); } answer(0); return; }
+  if (!strcmp_P(s, PSTR("$I"))) { pf(F("[VER:SILAR UNO 1.1]")); nl(); if (stopC && !running) { pf(F("[SILAR:UNFINISHED ")); pu(stopC); pc(','); pu(stopK); pc(']'); nl(); } answer(0); return; }
   if (!strcmp_P(s, PSTR("$P"))) { for (uint8_t i = 0; i < NP; i++) { pf(F("[P:")); pu(i); pc('='); pfl(P[i]); pc(']'); nl(); } answer(progOk ? 0 : 60); return; }
   if (running) { answer(9); return; }
   if (!strcmp_P(s, PSTR("$X"))) { if (state == ALARM) state = IDLE; answer(0); return; }
